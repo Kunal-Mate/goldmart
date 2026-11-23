@@ -67,6 +67,12 @@ export default function CheckoutPage() {
     }, 1500);
   };
 
+  useEffect(() => {
+    if (cart.length === 0 && !completedOrder) {
+      router.push('/cart');
+    }
+  }, [cart, completedOrder, router]);
+
   if (completedOrder) {
     return (
       <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-16 space-y-8 animate-in fade-in duration-300">
@@ -147,12 +153,6 @@ export default function CheckoutPage() {
       </div>
     );
   }
-
-  useEffect(() => {
-    if (cart.length === 0 && !completedOrder) {
-      router.push('/cart');
-    }
-  }, [cart, completedOrder, router]);
 
   if (cart.length === 0 && !completedOrder) {
     return (
