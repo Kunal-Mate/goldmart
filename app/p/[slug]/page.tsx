@@ -10,16 +10,14 @@ import {
   Scale,
   Lock,
   RotateCcw,
-  Sparkles,
   Truck,
-  CheckCircle2,
   ChevronDown,
   ChevronUp,
   LayoutGrid,
   Info,
   MapPin,
-  Share2,
-  AlertCircle,
+  MessageSquarePlus,
+  X,
 } from 'lucide-react';
 import { useMarketplace } from '../../../lib/context/marketplace-context';
 import { formatINR } from '../../../lib/pricing';
@@ -40,6 +38,8 @@ function ProductDetailView() {
     addToRoom,
     products,
     goldRates,
+    submitInquiry,
+    currentUser,
     showToast,
   } = useMarketplace();
 
@@ -51,18 +51,24 @@ function ProductDetailView() {
   const [breakupOpen, setBreakupOpen] = useState(true);
   const [selectedRoomId, setSelectedRoomId] = useState<string>('');
 
-  const breakdown = useMemo(() => {
-    return computeProductPrice(product);
-  }, [product, computeProductPrice]);
+  // Seller Quote RFQ modal
+  const [showQuoteModal, setShowQuoteModal] = useState(false);
+  const [quoteQty, setQuoteQty] = useState(1);
+  const [quoteWeight, setQuoteWeight] = useState(product.netWeightG);
+  const [quoteBudget, setQuoteBudget] = useState(15000);
+  const [quotePhone, setQuotePhone] = useState(currentUser?.phone || '+91 98765 43210');
+  const [quoteNotes, setQuoteNotes] = useState('');
 
+  const breakdown = useMemo(() => computeProductPrice(product), [product, computeProductPrice]);
   const isWishlisted = isInWishlist(product.id);
 
-  // Similar products
-  const similarProducts = useMemo(() => {
-    return products
-      .filter((p) => p.categorySlug === product.categorySlug && p.id !== product.id)
-      .slice(0, 4);
-  }, [products, product]);
+  const similarProducts = useMemo(
+    () =>
+      products
+        .filter((p) => p.categorySlug === product.categorySlug && p.id !== product.id && p.status !== 'paused')
+        .slice(0, 4),
+    [products, product]
+  );
 
   const handlePincodeCheck = (e: React.FormEvent) => {
     e.preventDefault();
@@ -70,7 +76,7 @@ function ProductDetailView() {
       setPincodeStatus('Please enter a valid 6-digit Indian PIN code.');
       return;
     }
-    setPincodeStatus(`Available! Standard insured delivery within 3–4 business days to ${pincode}.`);
+    setPincodeStatus(`Insured delivery available within 3–4 business days to ${pincode}.`);
   };
 
   const handleBuyNow = () => {
@@ -86,274 +92,292 @@ function ProductDetailView() {
     addToRoom(selectedRoomId, product.id);
   };
 
+  const handleSendQuote = (e: React.FormEvent) => {
+    e.preventDefault();
+    submitInquiry({
+      buyerName: currentUser?.fullName || 'Storefront Buyer',
+      buyerPhone: quotePhone,
+      buyerCity: currentUser?.city || 'Mumbai',
+      productId: product.id,
+      productTitle: product.title,
+      vendorId: product.vendorId || 'v-01',
+      vendorName: product.vendorName,
+      karat: product.karat,
+      desiredWeightG: quoteWeight,
+      quantity: quoteQty,
+      budgetINR: quoteBudget,
+      notes: quoteNotes || `Custom quote inquiry for ${product.title}`,
+    });
+    setShowQuoteModal(false);
+  };
+
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-12 pb-24">
       {/* Breadcrumb */}
-      <nav className="text-xs text-[var(--ink)]/60 flex items-center gap-2">
-        <Link href="/" className="hover:text-[var(--gold-deep)] transition">Home</Link>
+      <nav className="text-xs text-[var(--muted)] flex items-center gap-2">
+        <Link href="/" className="hover:text-[var(--ink)] transition-colors">Home</Link>
         <span>/</span>
-        <Link href={`/c/${product.categorySlug}`} className="hover:text-[var(--gold-deep)] transition capitalize">
+        <Link href={`/c/${product.categorySlug}`} className="hover:text-[var(--ink)] transition-colors capitalize">
           {product.categoryName}
         </Link>
         <span>/</span>
-        <span className="text-[var(--ink)] font-semibold line-clamp-1">{product.title}</span>
+        <span className="text-[var(--ink)] font-semibold truncate">{product.title}</span>
       </nav>
 
       {/* Main PDP Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
-        {/* Left Column: Gallery (7 Cols) */}
-        <div className="lg:col-span-7 space-y-4">
-          {/* Main Hero Image */}
-          <div className="relative aspect-[4/5] rounded-3xl bg-[var(--paper)] border border-[var(--line)] overflow-hidden shadow-xs">
+        {/* Left Column: Sticky Studio Gallery (7 Cols) */}
+        <div className="lg:col-span-7 lg:sticky lg:top-24 space-y-4">
+          <div className="relative aspect-[4/5] rounded-2xl bg-[var(--blush)] border border-[var(--line)] overflow-hidden">
             <img
               src={product.images[selectedImageIdx] || product.images[0]}
               alt={product.title}
+              referrerPolicy="no-referrer"
               className="w-full h-full object-cover"
             />
 
-            {/* Badges */}
-            <div className="absolute top-4 left-4 flex flex-col gap-1.5 z-10">
-              <span className="px-3 py-1 rounded-full text-xs font-bold uppercase bg-white/95 text-[var(--gold-deep)] border border-[var(--gold)]/30 shadow-xs">
-                {product.karat} • {product.netWeightG}g Gold
-              </span>
-              <span className="px-3 py-1 rounded-full text-[10px] font-bold uppercase bg-[var(--ink)] text-white shadow-xs">
-                DEMO CATALOGUE RECORD
-              </span>
-            </div>
-
-            {/* Wishlist Button */}
             <button
+              type="button"
               onClick={() => toggleWishlist(product.id)}
-              className={`absolute top-4 right-4 p-2.5 rounded-full backdrop-blur-md transition shadow-sm z-10 ${
+              className={`absolute top-4 right-4 p-2.5 rounded-full transition-colors shadow-xs z-10 ${
                 isWishlisted
                   ? 'bg-[var(--rose)] text-white'
-                  : 'bg-white/80 text-[var(--ink)] hover:bg-white hover:text-[var(--rose)]'
+                  : 'bg-white/90 text-[var(--ink)] hover:text-[var(--rose)]'
               }`}
               title="Save to Wishlist"
+              aria-label="Toggle wishlist"
             >
               <Heart className={`w-5 h-5 ${isWishlisted ? 'fill-current' : ''}`} />
             </button>
           </div>
 
-          {/* Thumbnails Strip */}
-          <div className="flex items-center gap-3 overflow-x-auto pb-2">
+          <div className="flex items-center gap-3 overflow-x-auto pb-1">
             {product.images.map((img, idx) => (
               <button
                 key={idx}
+                type="button"
                 onClick={() => setSelectedImageIdx(idx)}
-                className={`relative w-20 h-20 rounded-xl overflow-hidden border-2 transition flex-shrink-0 ${
+                className={`relative w-20 h-20 rounded-xl overflow-hidden border-2 transition-colors shrink-0 ${
                   selectedImageIdx === idx
-                    ? 'border-[var(--gold)] shadow-md'
-                    : 'border-[var(--line)] hover:border-[var(--gold)]/50'
+                    ? 'border-[var(--rose)]'
+                    : 'border-[var(--line)] hover:border-[var(--gold)]'
                 }`}
               >
-                <img src={img} alt="" className="w-full h-full object-cover" />
+                <img src={img} alt="" referrerPolicy="no-referrer" className="w-full h-full object-cover" />
               </button>
             ))}
 
-            {/* BIS Hallmark Certificate Card Thumbnail */}
-            <div className="w-32 h-20 rounded-xl bg-[var(--paper)] border border-[var(--gold)]/40 p-2 flex flex-col justify-center text-[10px] text-[var(--gold-deep)] font-semibold flex-shrink-0">
-              <ShieldCheck className="w-4 h-4 text-[var(--gold)] mb-1" />
-              <span>BIS Hallmarked</span>
-              <span className="text-[9px] text-[var(--ink)]/60 font-mono">{product.huid}</span>
+            <div className="w-36 h-20 rounded-xl bg-[var(--blush)] border border-[var(--line)] p-3 flex flex-col justify-center text-[11px] text-[var(--ink)] shrink-0">
+              <span className="font-semibold flex items-center gap-1.5">
+                <ShieldCheck className="w-4 h-4 text-[var(--ok)]" />
+                BIS Hallmarked
+              </span>
+              <span className="text-[10px] text-[var(--muted)] font-mono mt-1">{product.huid}</span>
             </div>
           </div>
         </div>
 
-        {/* Right Column: Details, Price Engine, Actions (5 Cols) */}
+        {/* Right Column: Contiguous Purchase Module (5 Cols) */}
         <div className="lg:col-span-5 space-y-6">
-          {/* Header Info */}
-          <div className="space-y-2 border-b border-[var(--line)] pb-5">
-            <div className="flex items-center justify-between text-xs text-[var(--gold-deep)] font-semibold uppercase tracking-wider">
-              <span>{product.categoryName} • {product.colour} Gold</span>
-              <span className="font-mono text-[var(--ink)]/60">{product.huid}</span>
+          <div className="space-y-2.5 border-b border-[var(--line)] pb-5">
+            <div className="flex items-center justify-between text-xs text-[var(--muted)]">
+              <span className="capitalize">
+                {product.categoryName} · {product.karat} {product.colour} gold · {product.netWeightG}g
+              </span>
+              <span className="font-mono text-[11px]">{product.huid}</span>
             </div>
 
-            <h1 className="font-serif text-2xl sm:text-3xl font-bold text-[var(--ink)]">
+            <h1 className="font-serif text-3xl font-bold text-[var(--ink)]">
               {product.title}
             </h1>
 
-            <p className="text-xs text-[var(--ink)]/70 leading-relaxed">
+            <p className="text-xs text-[var(--muted)] leading-relaxed">
               {product.description}
             </p>
 
-            {/* Vendor & Region */}
-            <div className="text-xs text-[var(--ink)]/60 pt-1 flex items-center gap-1.5">
-              <span>Listed & Hallmarked by:</span>
-              <strong className="text-[var(--ink)]">{product.vendorName}</strong>
-              <span>({product.vendorCity})</span>
+            {/* IndiaMART-style Verified Seller Provenance + Direct Quote Button */}
+            <div className="pt-2 flex items-center justify-between gap-2 text-xs">
+              <div className="text-[var(--muted)]">
+                Sold by <strong className="text-[var(--ink)]">{product.vendorName}</strong> ({product.vendorCity})
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowQuoteModal(true)}
+                className="text-xs font-semibold text-[var(--rose)] hover:underline flex items-center gap-1 whitespace-nowrap shrink-0"
+              >
+                <MessageSquarePlus className="w-3.5 h-3.5" />
+                <span>Request Custom Quote</span>
+              </button>
             </div>
           </div>
 
           {/* Dynamic Live Price Block */}
-          <div className="bg-white rounded-2xl border border-[var(--gold)]/30 p-5 shadow-sm space-y-4">
-            <div className="flex items-baseline justify-between">
+          <div className="bg-white rounded-2xl border border-[var(--line)] p-5 space-y-4">
+            <div className="flex items-baseline justify-between gap-4">
               <div>
-                <span className="text-[10px] uppercase font-bold text-[var(--gold)] block">
-                  Today's Live Price
+                <span className="text-xs font-semibold text-[var(--rose)] block">
+                  Today&apos;s Live Price
                 </span>
-                <div className="text-3xl font-bold font-serif text-[var(--ink)]">
+                <div className="text-3xl font-bold text-[var(--ink)] tabular-nums mt-0.5">
                   {formatINR(breakdown.totalDisplay)}
                 </div>
-                <span className="text-xs text-[var(--ink)]/60 block">
-                  (Incl. 3% GST on gold + 5% GST on making)
+                <span className="text-[11px] text-[var(--muted)] block">
+                  Incl. statutory GST &amp; {breakdown.makingChargePercent}% making
                 </span>
               </div>
 
-              <div className="text-right">
-                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--ok)] bg-[var(--ok)]/10 px-2.5 py-1 rounded-full">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[var(--ok)] animate-ping" />
-                  Live 18K: {formatINR(goldRates['18K'])}/g
-                </span>
+              <div className="text-right text-xs">
+                <span className="text-[var(--muted)] block">{product.karat} Rate</span>
+                <strong className="text-[var(--ok)] font-semibold tabular-nums">
+                  {formatINR(goldRates[product.karat])}/g
+                </strong>
               </div>
             </div>
 
-            {/* Accordion Price Breakup */}
+            {/* Accordion Price Breakup (Dynamic Extra Parameters) */}
             <div className="border border-[var(--line)] rounded-xl overflow-hidden bg-[var(--paper)]">
               <button
+                type="button"
                 onClick={() => setBreakupOpen(!breakupOpen)}
-                className="w-full p-3.5 flex items-center justify-between text-xs font-bold text-[var(--ink)] hover:bg-black/5 transition"
+                className="w-full p-3.5 flex items-center justify-between text-xs font-semibold text-[var(--ink)] hover:bg-[var(--blush)] transition-colors"
               >
                 <span className="flex items-center gap-1.5">
-                  <Info className="w-3.5 h-3.5 text-[var(--gold)]" />
-                  Full Transparent Price Breakup
+                  <Info className="w-4 h-4 text-[var(--gold-deep)]" />
+                  Transparent Price Breakup
                 </span>
                 {breakupOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
               </button>
 
               {breakupOpen && (
-                <div className="p-3.5 pt-0 space-y-2 text-xs border-t border-[var(--line)]/60">
-                  <div className="flex justify-between py-1 border-b border-[var(--line)]/40">
-                    <span className="text-[var(--ink)]/70">
+                <div className="p-3.5 pt-2 space-y-2 text-xs border-t border-[var(--line)]">
+                  <div className="flex justify-between py-1 border-b border-[var(--line)]/60">
+                    <span className="text-[var(--muted)] tabular-nums">
                       1. Gold Value ({product.netWeightG}g @ {formatINR(breakdown.ratePerGram)}/g)
                     </span>
-                    <strong className="text-[var(--ink)]">{formatINR(breakdown.goldValue, true)}</strong>
+                    <strong className="text-[var(--ink)] tabular-nums">{formatINR(breakdown.goldValue, true)}</strong>
                   </div>
 
-                  <div className="flex justify-between py-1 border-b border-[var(--line)]/40">
-                    <span className="text-[var(--ink)]/70">
+                  <div className="flex justify-between py-1 border-b border-[var(--line)]/60">
+                    <span className="text-[var(--muted)]">
                       2. Making Charges ({breakdown.makingChargePercent}%)
                     </span>
-                    <strong className="text-[var(--ink)]">{formatINR(breakdown.makingCharge, true)}</strong>
+                    <strong className="text-[var(--ink)] tabular-nums">{formatINR(breakdown.makingCharge, true)}</strong>
                   </div>
 
-                  <div className="flex justify-between py-1 border-b border-[var(--line)]/40">
-                    <span className="text-[var(--ink)]/70">3. GST on Gold (3%)</span>
-                    <strong className="text-[var(--ink)]">{formatINR(breakdown.gstOnGold, true)}</strong>
+                  <div className="flex justify-between py-1 border-b border-[var(--line)]/60">
+                    <span className="text-[var(--muted)]">3. GST on Gold</span>
+                    <strong className="text-[var(--ink)] tabular-nums">{formatINR(breakdown.gstOnGold, true)}</strong>
                   </div>
 
-                  <div className="flex justify-between py-1 border-b border-[var(--line)]/40">
-                    <span className="text-[var(--ink)]/70">4. GST on Making (5%)</span>
-                    <strong className="text-[var(--ink)]">{formatINR(breakdown.gstOnMaking, true)}</strong>
+                  <div className="flex justify-between py-1 border-b border-[var(--line)]/60">
+                    <span className="text-[var(--muted)]">4. GST on Making</span>
+                    <strong className="text-[var(--ink)] tabular-nums">{formatINR(breakdown.gstOnMaking, true)}</strong>
                   </div>
 
-                  <div className="flex justify-between py-1 border-b border-[var(--line)]/40">
-                    <span className="text-[var(--ink)]/70">5. BIS Hallmark & HUID Fee</span>
-                    <strong className="text-[var(--ink)]">₹45.00</strong>
-                  </div>
-
-                  <div className="flex justify-between pt-1 font-bold text-[var(--ink)]">
-                    <span>Statutory Total</span>
-                    <span className="text-[var(--gold-deep)]">{formatINR(breakdown.totalStatutory, true)}</span>
-                  </div>
-
-                  {breakdown.alternative18GstTotal && (
-                    <div className="mt-2 p-2 rounded bg-black/5 text-[10px] text-[var(--ink)]/70">
-                      Note: If 18% GST was applied to metal + making, total would be {formatINR(breakdown.alternative18GstTotal, true)}.
+                  {breakdown.extras.map((extra, idx) => (
+                    <div key={idx} className="flex justify-between py-1 border-b border-[var(--line)]/60">
+                      <span className="text-[var(--muted)]">5.{idx + 1} {extra.name}</span>
+                      <strong className="text-[var(--ink)] tabular-nums">{formatINR(extra.amount, true)}</strong>
                     </div>
-                  )}
+                  ))}
+
+                  <div className="flex justify-between pt-1.5 font-bold text-[var(--ink)]">
+                    <span>Statutory Total</span>
+                    <span className="text-[var(--rose)] tabular-nums">{formatINR(breakdown.totalStatutory, true)}</span>
+                  </div>
                 </div>
               )}
             </div>
 
-            {/* Weight Variance Promise */}
-            <div className="flex items-start gap-2 p-3 rounded-xl bg-white border border-[var(--line)] text-[11px] text-[var(--ink)]/80">
-              <Scale className="w-4 h-4 text-[var(--gold)] flex-shrink-0 mt-0.5" />
+            <div className="flex items-start gap-2.5 p-3 rounded-xl bg-[var(--blush)] text-[11px] text-[var(--muted)]">
+              <Scale className="w-4 h-4 text-[var(--gold-deep)] shrink-0 mt-0.5" />
               <p>
-                <strong>Weight Guarantee:</strong> Average estimated weight {product.netWeightG}g. If actual delivered piece weighs less, the exact gold value difference is refunded within 48 hours.
+                <strong className="text-[var(--ink)]">Weight Guarantee:</strong> Declared {product.netWeightG}g. Any verified shortfall is refunded automatically.
               </p>
             </div>
           </div>
 
-          {/* Variant / Size Selector */}
+          {/* Size / Variant Selector */}
           {product.variants.length > 0 && (
             <div className="space-y-2">
-              <label className="text-xs font-bold text-[var(--ink)] uppercase tracking-wider block">
-                Select Size / Length
+              <label className="text-xs font-semibold text-[var(--ink)] block">
+                Select Size / Option
               </label>
               <div className="flex flex-wrap gap-2">
                 {product.variants.map((v) => (
                   <button
                     key={v.id}
+                    type="button"
                     onClick={() => setSelectedVariant(v.size)}
-                    className={`px-3.5 py-2 rounded-xl text-xs font-semibold border transition ${
+                    className={`px-3.5 py-2 rounded-xl text-xs font-semibold border transition-colors ${
                       selectedVariant === v.size
-                        ? 'border-[var(--gold)] bg-[var(--gold)]/10 text-[var(--gold-deep)] shadow-xs'
-                        : 'border-[var(--line)] bg-white text-[var(--ink)] hover:border-[var(--gold)]/40'
+                        ? 'border-[var(--rose)] bg-[var(--rose-soft)] text-[var(--ink)]'
+                        : 'border-[var(--line)] bg-white text-[var(--ink)] hover:border-[var(--gold)]'
                     }`}
                   >
-                    {v.size} ({v.stock} in stock)
+                    {v.size} ({v.stock} left)
                   </button>
                 ))}
               </div>
             </div>
           )}
 
-          {/* Delivery Pincode Checker */}
-          <div className="space-y-2 bg-[var(--paper)] p-4 rounded-2xl border border-[var(--line)]">
-            <label className="text-xs font-bold text-[var(--ink)] flex items-center gap-1.5">
-              <MapPin className="w-3.5 h-3.5 text-[var(--gold)]" />
-              Check Delivery & Availability
+          {/* Delivery PIN Check */}
+          <div className="space-y-2 bg-white p-4 rounded-xl border border-[var(--line)]">
+            <label className="text-xs font-semibold text-[var(--ink)] flex items-center gap-1.5">
+              <MapPin className="w-3.5 h-3.5 text-[var(--rose)]" />
+              Check Insured Delivery
             </label>
             <form onSubmit={handlePincodeCheck} className="flex gap-2">
               <input
                 type="text"
-                placeholder="Enter 6-digit PIN code (e.g. 400001)"
+                placeholder="Enter 6-digit PIN (e.g. 400001)"
                 value={pincode}
                 onChange={(e) => setPincode(e.target.value)}
                 maxLength={6}
-                className="flex-1 px-3 py-2 text-xs rounded-xl border border-[var(--line)] bg-white focus:outline-none focus:ring-1 focus:ring-[var(--gold)]"
+                className="flex-1 px-3 py-2 text-xs rounded-lg border border-[var(--line)] bg-[var(--paper)] focus:outline-none focus:border-[var(--rose)]"
               />
               <button
                 type="submit"
-                className="px-4 py-2 bg-[var(--ink)] text-white text-xs font-semibold rounded-xl hover:bg-[var(--gold-deep)] transition"
+                className="px-4 py-2 bg-[var(--ink)] text-white text-xs font-semibold rounded-lg hover:bg-[var(--rose)] transition-colors"
               >
                 Check
               </button>
             </form>
             {pincodeStatus && (
-              <p className="text-[11px] text-[var(--ink)]/80 mt-1 font-medium">{pincodeStatus}</p>
+              <p className="text-[11px] text-[var(--ok)] font-medium">{pincodeStatus}</p>
             )}
           </div>
 
-          {/* CTAs */}
-          <div className="space-y-3 pt-2">
+          {/* Primary Actions */}
+          <div className="space-y-3">
             <div className="grid grid-cols-2 gap-3">
               <button
+                type="button"
                 onClick={() => addToCart(product, selectedVariant, 1)}
-                className="py-3.5 px-4 rounded-xl bg-white border-2 border-[var(--ink)] text-[var(--ink)] text-xs font-bold hover:bg-[var(--paper)] transition flex items-center justify-center gap-2"
+                className="py-3.5 px-4 rounded-xl bg-white border border-[var(--ink)] text-[var(--ink)] text-xs font-semibold hover:bg-[var(--blush)] transition-colors flex items-center justify-center gap-2"
               >
                 <ShoppingBag className="w-4 h-4" />
-                <span>Add to Cart (Lock Price)</span>
+                <span>Add to Bag</span>
               </button>
 
               <button
+                type="button"
                 onClick={handleBuyNow}
-                className="py-3.5 px-4 rounded-xl bg-[var(--ink)] text-white text-xs font-bold hover:bg-[var(--gold-deep)] transition flex items-center justify-center gap-2 shadow-md"
+                className="py-3.5 px-4 rounded-xl bg-[var(--ink)] text-white text-xs font-semibold hover:bg-[var(--rose)] transition-colors flex items-center justify-center gap-2"
               >
-                <span>Buy Now</span>
+                <span>Buy Now (Lock Price)</span>
               </button>
             </div>
 
-            {/* Add to Room Selector */}
             <div className="flex items-center gap-2 bg-white p-2.5 rounded-xl border border-[var(--line)]">
-              <LayoutGrid className="w-4 h-4 text-[var(--gold)] flex-shrink-0" />
+              <LayoutGrid className="w-4 h-4 text-[var(--gold-deep)] shrink-0 ml-1" />
               <select
                 value={selectedRoomId}
                 onChange={(e) => setSelectedRoomId(e.target.value)}
                 className="flex-1 text-xs bg-transparent border-0 focus:ring-0 text-[var(--ink)] font-medium"
               >
-                <option value="">Select a Room to pin this design...</option>
+                <option value="">Pin to a Jewellery Room...</option>
                 {rooms.map((r) => (
                   <option key={r.id} value={r.id}>
                     {r.name}
@@ -361,76 +385,51 @@ function ProductDetailView() {
                 ))}
               </select>
               <button
+                type="button"
                 onClick={handleAddProductToRoom}
-                className="px-3 py-1.5 bg-[var(--gold)] text-white text-xs font-semibold rounded-lg hover:opacity-90 transition"
+                className="px-3.5 py-1.5 bg-[var(--blush)] text-[var(--ink)] border border-[var(--line)] text-xs font-semibold rounded-lg hover:border-[var(--rose)] transition-colors"
               >
-                Pin to Room
+                Pin
               </button>
             </div>
           </div>
 
-          {/* Trust Guarantees */}
-          <div className="grid grid-cols-2 gap-3 pt-4 border-t border-[var(--line)] text-xs text-[var(--ink)]/80">
+          <div className="grid grid-cols-2 gap-3 pt-4 border-t border-[var(--line)] text-xs text-[var(--muted)]">
             <div className="flex items-center gap-2">
-              <ShieldCheck className="w-4 h-4 text-[var(--ok)] flex-shrink-0" />
+              <ShieldCheck className="w-4 h-4 text-[var(--ok)] shrink-0" />
               <span>100% BIS Hallmarked</span>
             </div>
             <div className="flex items-center gap-2">
-              <Lock className="w-4 h-4 text-[var(--gold)] flex-shrink-0" />
+              <Lock className="w-4 h-4 text-[var(--gold-deep)] shrink-0" />
               <span>15-Min Price Lock</span>
             </div>
             <div className="flex items-center gap-2">
-              <Truck className="w-4 h-4 text-[var(--ink)] flex-shrink-0" />
-              <span>Insured Doorstep Delivery</span>
+              <Truck className="w-4 h-4 text-[var(--ink)] shrink-0" />
+              <span>Insured Doorstep Transit</span>
             </div>
             <div className="flex items-center gap-2">
-              <RotateCcw className="w-4 h-4 text-[var(--rose)] flex-shrink-0" />
+              <RotateCcw className="w-4 h-4 text-[var(--rose)] shrink-0" />
               <span>15-Day Free Return</span>
             </div>
           </div>
         </div>
       </div>
 
-      {/* Specifications Table */}
-      <section className="bg-white rounded-3xl p-6 sm:p-8 border border-[var(--line)] space-y-4">
-        <h3 className="font-serif text-xl font-bold text-[var(--ink)]">
-          Jewellery Specifications
-        </h3>
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 text-xs">
-          <div className="p-3 bg-[var(--paper)] rounded-xl border border-[var(--line)]">
-            <span className="text-[10px] uppercase text-[var(--ink)]/50 block">Gold Purity</span>
-            <strong className="text-sm font-bold text-[var(--ink)]">{product.karat} (750 Fineness)</strong>
-          </div>
-          <div className="p-3 bg-[var(--paper)] rounded-xl border border-[var(--line)]">
-            <span className="text-[10px] uppercase text-[var(--ink)]/50 block">Net Gold Weight</span>
-            <strong className="text-sm font-bold text-[var(--ink)]">{product.netWeightG} grams</strong>
-          </div>
-          <div className="p-3 bg-[var(--paper)] rounded-xl border border-[var(--line)]">
-            <span className="text-[10px] uppercase text-[var(--ink)]/50 block">BIS Hallmark HUID</span>
-            <strong className="text-sm font-bold text-[var(--ink)] font-mono">{product.huid}</strong>
-          </div>
-          <div className="p-3 bg-[var(--paper)] rounded-xl border border-[var(--line)]">
-            <span className="text-[10px] uppercase text-[var(--ink)]/50 block">Stone Weight</span>
-            <strong className="text-sm font-bold text-[var(--ink)]">{product.stoneWeightG || '0'} grams</strong>
-          </div>
-        </div>
-      </section>
-
       {/* Similar Products */}
       {similarProducts.length > 0 && (
-        <section className="space-y-6">
+        <section className="space-y-6 pt-6 border-t border-[var(--line)]">
           <div className="flex items-center justify-between">
-            <h3 className="font-serif text-xl font-bold text-[var(--ink)]">
-              Similar Handcrafted Designs
-            </h3>
+            <h2 className="font-serif text-2xl font-bold text-[var(--ink)]">
+              Similar Designs
+            </h2>
             <Link
               href={`/c/${product.categorySlug}`}
-              className="text-xs font-semibold text-[var(--gold-deep)] hover:underline"
+              className="text-xs font-semibold text-[var(--rose)] hover:underline"
             >
               View all in {product.categoryName}
             </Link>
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
             {similarProducts.map((p) => (
               <ProductCard key={p.id} product={p} />
             ))}
@@ -438,22 +437,99 @@ function ProductDetailView() {
         </section>
       )}
 
-      {/* Sticky Mobile Add to Cart CTA */}
-      <div className="lg:hidden fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-md border-t border-[var(--line)] p-4 z-40 flex items-center justify-between shadow-2xl">
-        <div>
-          <span className="text-[10px] uppercase text-[var(--gold)] font-bold block">Today's Price</span>
-          <span className="text-lg font-bold font-serif text-[var(--ink)]">
-            {formatINR(breakdown.totalDisplay)}
-          </span>
+      {/* Custom Quote Modal */}
+      {showQuoteModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+          <div className="bg-white rounded-2xl max-w-md w-full border border-[var(--line)] shadow-2xl overflow-hidden">
+            <div className="flex items-center justify-between p-5 border-b border-[var(--line)] bg-[var(--blush)]">
+              <div>
+                <span className="text-[11px] font-semibold text-[var(--rose)] block">
+                  {product.vendorName} · {product.vendorCity}
+                </span>
+                <h3 className="font-serif text-xl font-bold text-[var(--ink)]">
+                  Request Custom Quote
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowQuoteModal(false)}
+                className="p-1.5 rounded-full hover:bg-black/5 text-[var(--muted)]"
+                aria-label="Close"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <form onSubmit={handleSendQuote} className="p-6 space-y-4 text-xs">
+              <div className="grid grid-cols-3 gap-3">
+                <div className="space-y-1">
+                  <label className="font-semibold text-[var(--ink)] block">Weight (g)</label>
+                  <input
+                    type="number"
+                    step="0.1"
+                    value={quoteWeight}
+                    onChange={(e) => setQuoteWeight(parseFloat(e.target.value) || 1)}
+                    className="w-full px-3 py-2 rounded-lg border border-[var(--line)] bg-[var(--paper)] tabular-nums"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="font-semibold text-[var(--ink)] block">Quantity</label>
+                  <input
+                    type="number"
+                    min="1"
+                    value={quoteQty}
+                    onChange={(e) => setQuoteQty(parseInt(e.target.value, 10) || 1)}
+                    className="w-full px-3 py-2 rounded-lg border border-[var(--line)] bg-[var(--paper)] tabular-nums"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="font-semibold text-[var(--ink)] block">Budget (₹)</label>
+                  <input
+                    type="number"
+                    value={quoteBudget}
+                    onChange={(e) => setQuoteBudget(parseInt(e.target.value, 10) || 10000)}
+                    className="w-full px-3 py-2 rounded-lg border border-[var(--line)] bg-[var(--paper)] tabular-nums"
+                  />
+                </div>
+              </div>
+              <div className="space-y-1">
+                <label className="font-semibold text-[var(--ink)] block">Your Phone</label>
+                <input
+                  type="tel"
+                  value={quotePhone}
+                  onChange={(e) => setQuotePhone(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-[var(--line)] bg-[var(--paper)]"
+                  required
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="font-semibold text-[var(--ink)] block">Notes for Seller</label>
+                <textarea
+                  rows={2}
+                  value={quoteNotes}
+                  onChange={(e) => setQuoteNotes(e.target.value)}
+                  placeholder="Engraving, custom karat, or bridal set request..."
+                  className="w-full px-3 py-2 rounded-lg border border-[var(--line)] bg-[var(--paper)]"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowQuoteModal(false)}
+                  className="px-4 py-2 rounded-lg border border-[var(--line)] font-semibold"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2 rounded-lg bg-[var(--ink)] text-white font-semibold hover:bg-[var(--rose)] transition-colors"
+                >
+                  Submit RFQ
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
-        <button
-          onClick={() => addToCart(product, selectedVariant, 1)}
-          className="px-6 py-3 rounded-xl bg-[var(--ink)] text-white text-xs font-bold hover:bg-[var(--gold-deep)] transition flex items-center gap-2 shadow-md"
-        >
-          <ShoppingBag className="w-4 h-4" />
-          <span>Add to Cart</span>
-        </button>
-      </div>
+      )}
     </div>
   );
 }
@@ -462,8 +538,8 @@ export default function ProductDetailPage() {
   return (
     <Suspense
       fallback={
-        <div className="max-w-7xl mx-auto px-4 py-20 text-center text-xs text-[var(--ink)]/60">
-          Loading gold design specifications...
+        <div className="max-w-7xl mx-auto px-4 py-20 text-center text-xs text-[var(--muted)]">
+          Loading piece details...
         </div>
       }
     >

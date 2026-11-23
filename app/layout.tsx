@@ -1,13 +1,35 @@
 import type { Metadata } from 'next';
+import { Cormorant_Garamond, Plus_Jakarta_Sans, JetBrains_Mono } from 'next/font/google';
 import './globals.css';
 import { MarketplaceProvider } from '../lib/context/marketplace-context';
 import { Header } from '../components/Header';
 import { Footer } from '../components/Footer';
 
+const cormorant = Cormorant_Garamond({
+  subsets: ['latin'],
+  weight: ['500', '600', '700'],
+  variable: '--font-cormorant',
+  display: 'swap',
+});
+
+const jakarta = Plus_Jakarta_Sans({
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700'],
+  variable: '--font-jakarta',
+  display: 'swap',
+});
+
+const jetbrains = JetBrains_Mono({
+  subsets: ['latin'],
+  weight: ['400', '500', '600'],
+  variable: '--font-jetbrains',
+  display: 'swap',
+});
+
 export const metadata: Metadata = {
-  title: 'GoldMart | Live Indian Gold Jewellery Marketplace',
+  title: 'GoldMart | Fine Gold Jewellery & Verified Artisan Marketplace',
   description:
-    'Buy certified BIS hallmarked gold jewellery priced dynamically at live bullion rates. Transparent price breakup with statutory 3% gold and 5% making GST.',
+    'Shop BIS hallmarked 18K & 14K gold jewellery priced dynamically at live Indian bullion rates, with direct verified sellers and transparent price breakups.',
 };
 
 export default function RootLayout({
@@ -16,7 +38,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className="h-full">
+    <html lang="en" className={`${cormorant.variable} ${jakarta.variable} ${jetbrains.variable} h-full`}>
       <body className="min-h-full flex flex-col bg-[var(--paper)] text-[var(--ink)] antialiased">
         <MarketplaceProvider>
           <Header />

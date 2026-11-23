@@ -158,7 +158,7 @@ export default function RoomsPage() {
             <div className="flex flex-wrap items-center gap-4 bg-[var(--paper)] p-4 rounded-2xl border border-[var(--gold)]/30 w-full lg:w-auto justify-between lg:justify-end">
               <div>
                 <span className="text-[10px] uppercase font-bold text-[var(--gold)] block">
-                  Today's Live Room Total
+                  Today&apos;s Live Room Total
                 </span>
                 <span className="text-2xl font-bold font-serif text-[var(--ink)]">
                   {formatINR(roomTotalStatutory)}
@@ -232,7 +232,7 @@ export default function RoomsPage() {
                     <div className="pt-3 border-t border-[var(--line)]/60 flex items-center justify-between text-xs">
                       {product.itemNote ? (
                         <span className="text-[11px] text-[var(--ink)]/65 italic line-clamp-1">
-                          "{product.itemNote}"
+                          &ldquo;{product.itemNote}&rdquo;
                         </span>
                       ) : (
                         <span className="text-[10px] text-[var(--ink)]/40">No note added</span>
@@ -265,7 +265,7 @@ export default function RoomsPage() {
               <Sparkles className="w-8 h-8 text-[var(--gold)] mx-auto" />
               <h3 className="text-lg font-bold text-[var(--ink)]">Your Room is currently empty</h3>
               <p className="text-xs text-[var(--ink)]/60 max-w-sm mx-auto">
-                Browse our jewellery collection and click <strong>"Pin to Room"</strong> on any piece to start designing your board.
+                Browse our jewellery collection and click <strong>&ldquo;Pin to Room&rdquo;</strong> on any piece to start designing your board.
               </p>
               <Link
                 href="/c/all"

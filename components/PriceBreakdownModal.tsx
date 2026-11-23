@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { X, ShieldCheck, Info, Scale } from 'lucide-react';
+import { X, Info, Scale } from 'lucide-react';
 import { PriceBreakdown, formatINR } from '../lib/pricing';
 
 interface PriceBreakdownModalProps {
@@ -20,21 +20,23 @@ export function PriceBreakdownModal({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
       <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden border border-[var(--line)]">
         {/* Header */}
-        <div className="flex items-center justify-between p-5 border-b border-[var(--line)] bg-[var(--paper)]">
-          <div>
-            <span className="text-[10px] uppercase font-bold tracking-wider text-[var(--gold)]">
-              Transparent Pricing Formula
+        <div className="flex items-center justify-between p-5 border-b border-[var(--line)] bg-[var(--blush)]">
+          <div className="min-w-0 pr-3">
+            <span className="text-[11px] font-semibold text-[var(--rose)] block">
+              Live Transparent Price Breakup
             </span>
-            <h3 className="text-base font-serif font-bold text-[var(--ink)] line-clamp-1">
+            <h3 className="text-lg font-serif font-bold text-[var(--ink)] truncate">
               {productTitle}
             </h3>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="p-1.5 rounded-full hover:bg-black/5 text-[var(--ink)]/60 hover:text-[var(--ink)] transition"
+            aria-label="Close breakdown"
+            className="p-2 rounded-full hover:bg-black/5 text-[var(--muted)] hover:text-[var(--ink)] transition-colors shrink-0"
           >
             <X className="w-5 h-5" />
           </button>
@@ -42,120 +44,115 @@ export function PriceBreakdownModal({
 
         {/* Breakdown Content */}
         <div className="p-6 space-y-5 max-h-[80vh] overflow-y-auto">
-          {/* Rate & Weight Header Banner */}
           <div className="grid grid-cols-3 gap-3 p-3.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] text-center text-xs">
             <div>
-              <span className="text-[10px] uppercase text-[var(--ink)]/60 block">Purity</span>
+              <span className="text-[11px] text-[var(--muted)] block">Purity</span>
               <strong className="text-[var(--gold-deep)] font-bold text-sm">{breakdown.karat} Gold</strong>
             </div>
             <div>
-              <span className="text-[10px] uppercase text-[var(--ink)]/60 block">Net Weight</span>
-              <strong className="text-[var(--ink)] font-bold text-sm">{breakdown.netWeightGrams} g</strong>
+              <span className="text-[11px] text-[var(--muted)] block">Net Weight</span>
+              <strong className="text-[var(--ink)] font-bold text-sm tabular-nums">{breakdown.netWeightGrams} g</strong>
             </div>
             <div>
-              <span className="text-[10px] uppercase text-[var(--ink)]/60 block">Today's Rate</span>
-              <strong className="text-[var(--ink)] font-bold text-sm">{formatINR(breakdown.ratePerGram)}/g</strong>
+              <span className="text-[11px] text-[var(--muted)] block">Live Rate</span>
+              <strong className="text-[var(--ink)] font-bold text-sm tabular-nums">{formatINR(breakdown.ratePerGram)}/g</strong>
             </div>
           </div>
 
-          {/* Detailed Component Table */}
           <div className="space-y-2.5 text-xs">
-            <div className="flex items-center justify-between py-1.5 border-b border-[var(--line)]">
+            <div className="flex items-center justify-between py-2 border-b border-[var(--line)]">
               <div>
-                <span className="font-semibold text-[var(--ink)]">1. Gold Value</span>
-                <span className="text-[10px] text-[var(--ink)]/60 block">
+                <span className="font-semibold text-[var(--ink)]">1. Gold Metal Value</span>
+                <span className="text-[11px] text-[var(--muted)] block tabular-nums">
                   {formatINR(breakdown.ratePerGram)} × {breakdown.netWeightGrams}g
                 </span>
               </div>
-              <span className="font-semibold text-[var(--ink)]">{formatINR(breakdown.goldValue, true)}</span>
+              <span className="font-semibold text-[var(--ink)] tabular-nums">{formatINR(breakdown.goldValue, true)}</span>
             </div>
 
-            <div className="flex items-center justify-between py-1.5 border-b border-[var(--line)]">
+            <div className="flex items-center justify-between py-2 border-b border-[var(--line)]">
               <div>
                 <span className="font-semibold text-[var(--ink)]">2. Making Charge ({breakdown.makingChargePercent}%)</span>
-                <span className="text-[10px] text-[var(--ink)]/60 block">
-                  Handcrafted artisan casting & finishing
+                <span className="text-[11px] text-[var(--muted)] block">
+                  Artisan casting, setting &amp; polish
                 </span>
               </div>
-              <span className="font-semibold text-[var(--ink)]">{formatINR(breakdown.makingCharge, true)}</span>
+              <span className="font-semibold text-[var(--ink)] tabular-nums">{formatINR(breakdown.makingCharge, true)}</span>
             </div>
 
-            <div className="flex items-center justify-between py-1.5 border-b border-[var(--line)]">
+            <div className="flex items-center justify-between py-2 border-b border-[var(--line)]">
               <div>
-                <span className="font-semibold text-[var(--ink)]">3. GST on Gold (3%)</span>
-                <span className="text-[10px] text-[var(--ink)]/60 block">Statutory metal rate in India</span>
+                <span className="font-semibold text-[var(--ink)]">3. GST on Gold</span>
+                <span className="text-[11px] text-[var(--muted)] block">Statutory bullion rate</span>
               </div>
-              <span className="font-semibold text-[var(--ink)]">{formatINR(breakdown.gstOnGold, true)}</span>
+              <span className="font-semibold text-[var(--ink)] tabular-nums">{formatINR(breakdown.gstOnGold, true)}</span>
             </div>
 
-            <div className="flex items-center justify-between py-1.5 border-b border-[var(--line)]">
+            <div className="flex items-center justify-between py-2 border-b border-[var(--line)]">
               <div>
-                <span className="font-semibold text-[var(--ink)]">4. GST on Making (5%)</span>
-                <span className="text-[10px] text-[var(--ink)]/60 block">Statutory service tax on making</span>
+                <span className="font-semibold text-[var(--ink)]">4. GST on Making</span>
+                <span className="text-[11px] text-[var(--muted)] block">Statutory craftsmanship tax</span>
               </div>
-              <span className="font-semibold text-[var(--ink)]">{formatINR(breakdown.gstOnMaking, true)}</span>
+              <span className="font-semibold text-[var(--ink)] tabular-nums">{formatINR(breakdown.gstOnMaking, true)}</span>
             </div>
 
             {breakdown.extras.map((extra, idx) => (
-              <div key={idx} className="flex items-center justify-between py-1.5 border-b border-[var(--line)]">
+              <div key={idx} className="flex items-center justify-between py-2 border-b border-[var(--line)]">
                 <div>
                   <span className="font-semibold text-[var(--ink)]">5.{idx + 1} {extra.name}</span>
-                  <span className="text-[10px] text-[var(--ink)]/60 block">Mandatory hallmarking compliance</span>
+                  <span className="text-[11px] text-[var(--muted)] block">Platform pricing parameter</span>
                 </div>
-                <span className="font-semibold text-[var(--ink)]">{formatINR(extra.amount, true)}</span>
+                <span className="font-semibold text-[var(--ink)] tabular-nums">{formatINR(extra.amount, true)}</span>
               </div>
             ))}
           </div>
 
-          {/* Statutory Final Total */}
-          <div className="p-4 rounded-xl bg-[var(--gold)]/10 border border-[var(--gold)]/30 flex items-center justify-between">
+          <div className="p-4 rounded-xl bg-[var(--rose-soft)] border border-[var(--rose)]/20 flex items-center justify-between">
             <div>
-              <span className="text-[11px] uppercase font-bold text-[var(--gold-deep)] block">
+              <span className="text-xs font-bold text-[var(--ink)] block">
                 Total Statutory Price
               </span>
-              <span className="text-[10px] text-[var(--ink)]/70">
-                Inclusive of all taxes & BIS Hallmarking
+              <span className="text-[11px] text-[var(--muted)]">
+                Inclusive of all taxes &amp; hallmarking
               </span>
             </div>
             <div className="text-right">
-              <div className="text-xl font-bold font-serif text-[var(--ink)]">
+              <div className="text-xl font-bold text-[var(--ink)] tabular-nums">
                 {formatINR(breakdown.totalStatutory, true)}
               </div>
-              <div className="text-[10px] text-[var(--gold-deep)] font-medium">
-                Rounded to {formatINR(breakdown.totalDisplay)} for checkout
+              <div className="text-[11px] text-[var(--rose)] font-semibold tabular-nums">
+                Checkout total: {formatINR(breakdown.totalDisplay)}
               </div>
             </div>
           </div>
 
-          {/* Weight Variance Guarantee Note */}
-          <div className="flex items-start gap-2.5 p-3 rounded-lg bg-[var(--paper)] text-[11px] text-[var(--ink)]/80 border border-[var(--line)]">
-            <Scale className="w-4 h-4 text-[var(--gold)] flex-shrink-0 mt-0.5" />
+          <div className="flex items-start gap-2.5 p-3.5 rounded-xl bg-[var(--paper)] text-[11px] text-[var(--muted)] border border-[var(--line)]">
+            <Scale className="w-4 h-4 text-[var(--gold-deep)] shrink-0 mt-0.5" />
             <p className="leading-relaxed">
-              <strong>Weight Variance Promise:</strong> If the actual piece delivered weighs even 0.01g less than declared, the exact gold value difference is automatically refunded to your original payment method.
+              <strong className="text-[var(--ink)]">Weight Variance Promise:</strong> If the delivered piece weighs less than declared, the exact value difference is automatically refunded.
             </p>
           </div>
 
-          {/* Alternative 18% CA Comparison Mode */}
           {breakdown.alternative18GstTotal && (
-            <div className="p-3 rounded-lg bg-black/5 text-[10px] text-[var(--ink)]/70 space-y-1">
-              <div className="flex items-center gap-1 font-semibold text-[var(--ink)]">
-                <Info className="w-3.5 h-3.5 text-[var(--ink)]/50" />
-                <span>Note on 18% Tax Comparison:</span>
+            <div className="p-3 rounded-xl bg-[var(--blush)] text-[11px] text-[var(--muted)] space-y-1">
+              <div className="flex items-center gap-1.5 font-semibold text-[var(--ink)]">
+                <Info className="w-3.5 h-3.5" />
+                <span>18% Tax Comparison Note</span>
               </div>
-              <p>
-                If 18% GST were applied to gold + making, this total would be {formatINR(breakdown.alternative18GstTotal, true)}. Statutory Indian gold jewellery GST is 3% on gold and 5% on making.
+              <p className="tabular-nums">
+                Under an alternative 18% combined tax simulation, this total would be {formatINR(breakdown.alternative18GstTotal, true)}.
               </p>
             </div>
           )}
         </div>
 
-        {/* Footer CTA */}
         <div className="p-4 border-t border-[var(--line)] bg-[var(--paper)] flex justify-end">
           <button
+            type="button"
             onClick={onClose}
-            className="px-5 py-2 text-xs font-semibold rounded-lg bg-[var(--ink)] text-white hover:bg-[var(--gold-deep)] transition"
+            className="px-5 py-2 text-xs font-semibold rounded-lg bg-[var(--ink)] text-white hover:bg-[var(--rose)] transition-colors"
           >
-            Close Breakdown
+            Close
           </button>
         </div>
       </div>

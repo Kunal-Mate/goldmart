@@ -1,14 +1,18 @@
 @import "tailwindcss";
 
 :root {
-  --ink: #1F1A17;
-  --paper: #FBF8F3;
-  --gold: #B8872B;
-  --gold-deep: #8A6119;
-  --rose: #C9788A;
-  --line: #E6DFD3;
-  --ok: #2E7D4F;
-  --warn: #B7791F;
+  --ink: #231D1B;
+  --muted: #6E625E;
+  --paper: #FDFBF9;
+  --surface: #FFFFFF;
+  --blush: #FAF3F0;
+  --gold: #B68A35;
+  --gold-deep: #8A641B;
+  --rose: #C85B73;
+  --rose-soft: #F9EDF0;
+  --line: #ECE4DF;
+  --ok: #1F7A4C;
+  --warn: #B4690E;
   --bad: #B42318;
 
   --background: var(--paper);
@@ -17,10 +21,14 @@
 
 @theme inline {
   --color-ink: var(--ink);
+  --color-muted: var(--muted);
   --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-blush: var(--blush);
   --color-gold: var(--gold);
   --color-gold-deep: var(--gold-deep);
   --color-rose: var(--rose);
+  --color-rose-soft: var(--rose-soft);
   --color-line: var(--line);
   --color-ok: var(--ok);
   --color-warn: var(--warn);
@@ -28,16 +36,36 @@
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+
+  --font-serif: var(--font-cormorant), "Cormorant Garamond", Georgia, serif;
+  --font-sans: var(--font-jakarta), "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-jetbrains), "JetBrains Mono", ui-monospace, monospace;
 }
 
 body {
   background: var(--paper);
   color: var(--ink);
-  font-family: var(--font-inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif);
+  font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
 }
 
-/* Indian Rupee numeral formatting and typography utilities */
-.font-serif-heading {
-  font-family: var(--font-playfair, "Playfair Display", Georgia, serif);
+h1, h2, h3, .font-serif-heading {
+  font-family: var(--font-serif);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+*:focus-visible {
+  outline: 2px solid var(--rose);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

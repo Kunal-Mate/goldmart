@@ -16,16 +16,34 @@ import {
   Clock,
   Sparkles,
 } from 'lucide-react';
-import { useMarketplace } from '../../lib/context/marketplace-context';
+import { useMarketplace, CartItem } from '../../lib/context/marketplace-context';
 import { formatINR } from '../../lib/pricing';
+
+interface CompletedOrder {
+  orderNumber: string;
+  items: CartItem[];
+  totalAmount: number;
+  declaredWeightG: number;
+  shippingAddress: {
+    name: string;
+    phone: string;
+    addressLine1: string;
+    city: string;
+    state: string;
+    pincode: string;
+  };
+  paymentMethod: 'upi' | 'card' | 'netbanking';
+  placedAt: string;
+  deliveryOtp: string;
+}
 
 export default function CheckoutPage() {
   const router = useRouter();
-  const { cart, cartTotal, clearCart, showToast } = useMarketplace();
+  const { cart, cartTotal, clearCart, registerCheckoutOrder, showToast } = useMarketplace();
 
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [completedOrder, setCompletedOrder] = useState<any | null>(null);
+  const [completedOrder, setCompletedOrder] = useState<CompletedOrder | null>(null);
 
   // Step 1: Address
   const [name, setName] = useState('Priya Patel');
@@ -49,8 +67,9 @@ export default function CheckoutPage() {
     setIsSubmitting(true);
 
     setTimeout(() => {
+      const orderNumber = `GM-2026-${Math.floor(100000 + Math.random() * 900000)}`;
       const order = {
-        orderNumber: `GM-2026-${Math.floor(100000 + Math.random() * 900000)}`,
+        orderNumber,
         items: [...cart],
         totalAmount: grandTotal,
         declaredWeightG: totalDeclaredWeight,
@@ -59,6 +78,20 @@ export default function CheckoutPage() {
         placedAt: new Date().toISOString(),
         deliveryOtp: '7412',
       };
+
+      const firstItem = cart[0]?.product;
+      if (firstItem) {
+        registerCheckoutOrder({
+          orderNumber,
+          customerName: name,
+          productTitle: cart.length > 1 ? `${firstItem.title} (+${cart.length - 1} more)` : firstItem.title,
+          vendorName: firstItem.vendorName,
+          karat: firstItem.karat,
+          declaredWeightG: totalDeclaredWeight,
+          totalAmount: grandTotal,
+          huid: firstItem.huid,
+        });
+      }
 
       setCompletedOrder(order);
       clearCart();
@@ -130,7 +163,7 @@ export default function CheckoutPage() {
           <div className="flex items-start gap-3 p-4 rounded-xl bg-white border border-[var(--line)] text-left text-xs text-[var(--ink)]/80">
             <Scale className="w-5 h-5 text-[var(--gold)] flex-shrink-0 mt-0.5" />
             <p className="leading-relaxed text-[11px]">
-              <strong>Automatic Gold Variance Check:</strong> Upon final dispatch from the hallmarking centre, if your piece's verified weight is lower than {completedOrder.declaredWeightG.toFixed(3)}g, the exact value difference will be automatically refunded to your account.
+              <strong>Automatic Gold Variance Check:</strong> Upon final dispatch from the hallmarking centre, if your piece&apos;s verified weight is lower than {completedOrder.declaredWeightG.toFixed(3)}g, the exact value difference will be automatically refunded to your account.
             </p>
           </div>
 
@@ -355,11 +388,11 @@ export default function CheckoutPage() {
               </p>
 
               <div className="space-y-3 text-xs">
-                {[
+                {([
                   { id: 'upi', label: 'UPI / Google Pay / PhonePe', desc: 'Instant authorization via UPI intent' },
                   { id: 'card', label: 'Credit or Debit Card', desc: 'Visa, Mastercard, RuPay with 3D Secure' },
                   { id: 'netbanking', label: 'Net Banking', desc: 'All major Indian banks supported' },
-                ].map((pm) => (
+                ] as const).map((pm) => (
                   <label
                     key={pm.id}
                     className={`flex items-start gap-3 p-4 rounded-2xl border cursor-pointer transition ${
@@ -372,7 +405,7 @@ export default function CheckoutPage() {
                       type="radio"
                       name="paymentMethod"
                       checked={paymentMethod === pm.id}
-                      onChange={() => setPaymentMethod(pm.id as any)}
+                      onChange={() => setPaymentMethod(pm.id)}
                       className="mt-1 accent-[var(--gold)]"
                     />
                     <div>

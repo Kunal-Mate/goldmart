@@ -1,23 +1,45 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
-import { AlertCircle, ShieldCheck } from 'lucide-react';
+import { X } from 'lucide-react';
+import { useMarketplace } from '../lib/context/marketplace-context';
+import { formatINR } from '../lib/pricing';
 
 export function DemoBanner() {
+  const { goldRates } = useMarketplace();
+  const [dismissed, setDismissed] = useState(false);
+
+  if (dismissed) return null;
+
   return (
-    <aside aria-label="Demo notice" className="bg-[var(--gold)] text-white text-xs font-medium py-1.5 px-4 text-center flex items-center justify-center gap-2 tracking-wide shadow-sm">
-      <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" />
-      <span>
-        <strong>DEMO CATALOGUE:</strong> Sample records styled like Bentex gold designs. Prices calculated live from gold rates.
-      </span>
-      <span className="hidden md:inline-block opacity-80">|</span>
-      <Link
-        href="/super-admin"
-        className="hidden md:inline-flex items-center underline hover:opacity-90 transition font-semibold"
+    <div
+      role="region"
+      aria-label="Live bullion notice"
+      className="bg-[var(--ink)] text-[var(--paper)] text-[11px] font-medium h-8 px-4 flex items-center justify-between"
+    >
+      <div className="w-6" aria-hidden="true" />
+      <div className="flex items-center gap-3 truncate">
+        <span className="truncate">
+          BIS Hallmarked Fine Gold · 18K Live Rate{' '}
+          <strong className="text-[var(--gold)] tabular-nums">{formatINR(goldRates['18K'])}/g</strong>
+        </span>
+        <span className="hidden sm:inline text-white/30">|</span>
+        <Link
+          href="/gold-rate"
+          className="hidden sm:inline whitespace-nowrap underline underline-offset-2 text-[var(--rose-soft)] hover:text-white transition-colors"
+        >
+          View Rate Card
+        </Link>
+      </div>
+      <button
+        type="button"
+        onClick={() => setDismissed(true)}
+        aria-label="Dismiss announcement"
+        className="p-1 text-white/60 hover:text-white transition-colors shrink-0"
       >
-        Super Admin Portal (Price Rules & Rate Override)
-      </Link>
-    </aside>
+        <X className="w-3.5 h-3.5" />
+      </button>
+    </div>
   );
 }

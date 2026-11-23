@@ -19,7 +19,7 @@ export default function WishlistPage() {
             My Wishlist ({wishlistedProducts.length})
           </h1>
           <p className="text-xs text-[var(--ink)]/60 mt-1">
-            Saved pieces with live price tracking at today's bullion rate.
+            Saved pieces with live price tracking at today&apos;s bullion rate.
           </p>
         </div>
 

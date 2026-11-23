@@ -17,19 +17,18 @@ import { useMarketplace } from '../../lib/context/marketplace-context';
 import { Karat, KARAT_FINENESS, formatINR, calculateJewelleryPrice } from '../../lib/pricing';
 
 export default function GoldRatePage() {
-  const { goldRates } = useMarketplace();
+  const { goldRates, priceRules, computeCustomPrice } = useMarketplace();
 
   // Interactive Calculator State
   const [calcKarat, setCalcKarat] = useState<Karat>('18K');
   const [calcWeight, setCalcWeight] = useState<number>(1.0);
-  const [calcMakingPct, setCalcMakingPct] = useState<number>(13);
+  const [calcMakingPct, setCalcMakingPct] = useState<number>(priceRules.makingChargePercent);
 
-  const calcBreakdown = calculateJewelleryPrice(
+  const calcBreakdown = computeCustomPrice(
     goldRates[calcKarat],
     calcWeight,
     calcKarat,
-    { makingChargePercent: calcMakingPct, gstGoldPercent: 3, gstMakingPercent: 5 },
-    [{ id: 'hallmark', name: 'BIS Hallmark & HUID', amount: 45 }]
+    calcMakingPct
   );
 
   const standardWeights = [1, 8, 10, 100]; // 8g = 1 Pavan / Sovereign

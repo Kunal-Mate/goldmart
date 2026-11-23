@@ -43,12 +43,13 @@ function CollectionView() {
 
   // Base items filtering by slug
   const baseProducts = useMemo(() => {
-    if (slug === 'all') return products;
-    if (slug === 'deal-of-the-day') return products.filter((p) => p.isDealOfDay);
-    if (slug === 'wedding-edit') return products.filter((p) => p.karat === '18K');
-    if (slug === 'most-gifted') return products.filter((p) => p.netWeightG <= 1.5);
-    if (slug === 'daily-wear') return products.filter((p) => p.netWeightG <= 2.0);
-    return products.filter((p) => p.categorySlug === slug);
+    const active = products.filter((p) => p.status !== 'paused');
+    if (slug === 'all') return active;
+    if (slug === 'deal-of-the-day') return active.filter((p) => p.isDealOfDay);
+    if (slug === 'wedding-edit') return active.filter((p) => p.karat === '18K');
+    if (slug === 'most-gifted') return active.filter((p) => p.netWeightG <= 1.5);
+    if (slug === 'daily-wear') return active.filter((p) => p.netWeightG <= 2.0);
+    return active.filter((p) => p.categorySlug === slug);
   }, [products, slug]);
 
   // Apply Faceted Filters & Sorting
@@ -138,7 +139,7 @@ function CollectionView() {
             {categoryMeta.title}
           </h1>
           <p className="text-xs text-[var(--ink)]/60 mt-1.5 max-w-xl">
-            {categoryMeta.desc} • Dynamic pricing updated at today's rate.
+            {categoryMeta.desc} • Dynamic pricing updated at today&apos;s rate.
           </p>
         </div>
 
