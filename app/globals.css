@@ -1,0 +1,43 @@
+@import "tailwindcss";
+
+:root {
+  --ink: #1F1A17;
+  --paper: #FBF8F3;
+  --gold: #B8872B;
+  --gold-deep: #8A6119;
+  --rose: #C9788A;
+  --line: #E6DFD3;
+  --ok: #2E7D4F;
+  --warn: #B7791F;
+  --bad: #B42318;
+
+  --background: var(--paper);
+  --foreground: var(--ink);
+}
+
+@theme inline {
+  --color-ink: var(--ink);
+  --color-paper: var(--paper);
+  --color-gold: var(--gold);
+  --color-gold-deep: var(--gold-deep);
+  --color-rose: var(--rose);
+  --color-line: var(--line);
+  --color-ok: var(--ok);
+  --color-warn: var(--warn);
+  --color-bad: var(--bad);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+}
+
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Indian Rupee numeral formatting and typography utilities */
+.font-serif-heading {
+  font-family: var(--font-playfair, "Playfair Display", Georgia, serif);
+}
