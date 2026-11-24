@@ -4,7 +4,6 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
-  ShieldCheck,
   CheckCircle2,
   Lock,
   ArrowRight,
@@ -13,8 +12,6 @@ import {
   Gift,
   Scale,
   MapPin,
-  Clock,
-  Sparkles,
 } from 'lucide-react';
 import { useMarketplace, CartItem } from '../../lib/context/marketplace-context';
 import { formatINR } from '../../lib/pricing';
@@ -39,19 +36,31 @@ interface CompletedOrder {
 
 export default function CheckoutPage() {
   const router = useRouter();
-  const { cart, cartTotal, clearCart, registerCheckoutOrder, showToast } = useMarketplace();
+  const {
+    currentUser,
+    isHydrated,
+    cart,
+    cartTotal,
+    clearCart,
+    registerCheckoutOrder,
+    showToast,
+  } = useMarketplace();
 
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [completedOrder, setCompletedOrder] = useState<CompletedOrder | null>(null);
 
   // Step 1: Address
-  const [name, setName] = useState('Priya Patel');
-  const [phone, setPhone] = useState('+91 98765 43210');
+  const [nameOverride, setName] = useState<string | null>(null);
+  const [phoneOverride, setPhone] = useState<string | null>(null);
   const [pincode, setPincode] = useState('400001');
-  const [city, setCity] = useState('Mumbai');
+  const [cityOverride, setCity] = useState<string | null>(null);
   const [state, setState] = useState('Maharashtra');
   const [addressLine1, setAddressLine1] = useState('Flat 402, Sea Breeze Apts, Marine Drive');
+
+  const name = nameOverride ?? currentUser?.fullName ?? 'Priya Patel';
+  const phone = phoneOverride ?? currentUser?.phone ?? '+91 98765 43210';
+  const city = cityOverride ?? currentUser?.city ?? 'Mumbai';
 
   // Step 2: Extras
   const [addGiftBox, setAddGiftBox] = useState(false);
@@ -63,17 +72,19 @@ export default function CheckoutPage() {
   const grandTotal = cartTotal + giftBoxFee;
   const totalDeclaredWeight = cart.reduce((sum, item) => sum + item.product.netWeightG * item.qty, 0);
 
-  const handlePlaceOrder = () => {
+  const handlePlaceOrder = async () => {
+    if (cart.length === 0) return;
     setIsSubmitting(true);
 
-    setTimeout(() => {
-      const orderNumber = `GM-2026-${Math.floor(100000 + Math.random() * 900000)}`;
-      const order = {
+    try {
+      const orderNumber = `SS-2026-${Math.floor(100000 + Math.random() * 900000)}`;
+      const shippingAddress = { name, phone, addressLine1, city, state, pincode };
+      const order: CompletedOrder = {
         orderNumber,
         items: [...cart],
         totalAmount: grandTotal,
         declaredWeightG: totalDeclaredWeight,
-        shippingAddress: { name, phone, addressLine1, city, state, pincode },
+        shippingAddress,
         paymentMethod,
         placedAt: new Date().toISOString(),
         deliveryOtp: '7412',
@@ -81,7 +92,7 @@ export default function CheckoutPage() {
 
       const firstItem = cart[0]?.product;
       if (firstItem) {
-        registerCheckoutOrder({
+        await registerCheckoutOrder({
           orderNumber,
           customerName: name,
           productTitle: cart.length > 1 ? `${firstItem.title} (+${cart.length - 1} more)` : firstItem.title,
@@ -90,21 +101,32 @@ export default function CheckoutPage() {
           declaredWeightG: totalDeclaredWeight,
           totalAmount: grandTotal,
           huid: firstItem.huid,
+          city,
+          shippingAddress,
         });
       }
 
       setCompletedOrder(order);
       clearCart();
+      showToast('Order confirmed & saved! View live tracking in My Orders.');
+    } finally {
       setIsSubmitting(false);
-      showToast('Order confirmed via Razorpay test gateway!');
-    }, 1500);
+    }
   };
 
   useEffect(() => {
-    if (cart.length === 0 && !completedOrder) {
+    if (isHydrated && cart.length === 0 && !completedOrder) {
       router.push('/cart');
     }
-  }, [cart, completedOrder, router]);
+  }, [isHydrated, cart.length, completedOrder, router]);
+
+  if (!isHydrated) {
+    return (
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 text-center text-xs text-[var(--muted)]">
+        Preparing checkout session...
+      </div>
+    );
+  }
 
   if (completedOrder) {
     return (
@@ -116,7 +138,7 @@ export default function CheckoutPage() {
 
           <div className="space-y-1">
             <span className="text-[10px] uppercase font-bold text-[var(--gold)] tracking-widest">
-              Payment & Order Verified
+              Payment &amp; Order Verified
             </span>
             <h1 className="font-serif text-3xl font-bold text-[var(--ink)]">
               Thank You for Your Order!
@@ -131,18 +153,18 @@ export default function CheckoutPage() {
             <div className="flex justify-between items-center pb-2 border-b border-[var(--line)]">
               <span className="font-bold text-[var(--ink)]">Frozen Price Snapshot</span>
               <span className="text-[var(--ok)] font-semibold flex items-center gap-1">
-                <Lock className="w-3.5 h-3.5" /> Price Locked & Settled
+                <Lock className="w-3.5 h-3.5" /> Price Locked &amp; Settled
               </span>
             </div>
 
             <div className="space-y-1.5 text-[var(--ink)]/75">
               <div className="flex justify-between">
-                <span>Total Declared Gold Weight:</span>
-                <strong>{completedOrder.declaredWeightG.toFixed(3)} grams</strong>
+                <span>Total Declared Metal Weight:</span>
+                <strong className="tabular-nums">{completedOrder.declaredWeightG.toFixed(3)} grams</strong>
               </div>
               <div className="flex justify-between">
-                <span>Amount Paid (Razorpay Test Mode):</span>
-                <strong className="text-[var(--gold-deep)] font-serif text-sm">
+                <span>Amount Paid (Test Gateway):</span>
+                <strong className="text-[var(--gold-deep)] font-serif text-sm tabular-nums">
                   {formatINR(completedOrder.totalAmount)}
                 </strong>
               </div>
@@ -161,25 +183,25 @@ export default function CheckoutPage() {
 
           {/* Weight Variance Notice */}
           <div className="flex items-start gap-3 p-4 rounded-xl bg-white border border-[var(--line)] text-left text-xs text-[var(--ink)]/80">
-            <Scale className="w-5 h-5 text-[var(--gold)] flex-shrink-0 mt-0.5" />
+            <Scale className="w-5 h-5 text-[var(--gold)] shrink-0 mt-0.5" />
             <p className="leading-relaxed text-[11px]">
-              <strong>Automatic Gold Variance Check:</strong> Upon final dispatch from the hallmarking centre, if your piece&apos;s verified weight is lower than {completedOrder.declaredWeightG.toFixed(3)}g, the exact value difference will be automatically refunded to your account.
+              <strong>Automatic Weight Variance Check:</strong> Upon final dispatch from the hallmarking centre, if your piece&apos;s verified weight is lower than {completedOrder.declaredWeightG.toFixed(3)}g, the exact value difference will be automatically refunded to your account.
             </p>
           </div>
 
           {/* CTAs */}
           <div className="pt-4 flex flex-wrap items-center justify-center gap-4">
             <Link
-              href="/"
-              className="px-6 py-3 rounded-xl bg-[var(--ink)] text-white text-xs font-semibold hover:bg-[var(--gold-deep)] transition"
+              href="/orders"
+              className="px-6 py-3 rounded-xl bg-[var(--ink)] text-white text-xs font-semibold hover:bg-[var(--rose)] transition"
             >
-              Back to Home
+              Track Order &amp; Tax Invoice
             </Link>
             <Link
-              href="/rooms"
+              href="/"
               className="px-6 py-3 rounded-xl bg-white border border-[var(--line)] text-[var(--ink)] text-xs font-semibold hover:border-[var(--gold)] transition"
             >
-              View My Rooms
+              Continue Shopping
             </Link>
           </div>
         </div>
@@ -187,10 +209,10 @@ export default function CheckoutPage() {
     );
   }
 
-  if (cart.length === 0 && !completedOrder) {
+  if (cart.length === 0) {
     return (
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 text-center text-xs text-[var(--ink)]/60">
-        Redirecting to cart...
+        Redirecting to bag...
       </div>
     );
   }
@@ -211,14 +233,14 @@ export default function CheckoutPage() {
             <span className={`w-6 h-6 rounded-full flex items-center justify-center text-xs ${step >= 2 ? 'bg-[var(--gold)] text-white' : 'bg-gray-200 text-gray-500'}`}>
               2
             </span>
-            <span>Delivery & Box</span>
+            <span>Delivery &amp; Box</span>
           </div>
           <div className="w-12 h-0.5 bg-[var(--line)]" />
           <div className={`flex items-center gap-2 ${step === 3 ? 'text-[var(--gold-deep)]' : 'opacity-40'}`}>
             <span className={`w-6 h-6 rounded-full flex items-center justify-center text-xs ${step === 3 ? 'bg-[var(--gold)] text-white' : 'bg-gray-200 text-gray-500'}`}>
               3
             </span>
-            <span>Razorpay Payment</span>
+            <span>Payment</span>
           </div>
         </div>
       </div>
@@ -228,7 +250,13 @@ export default function CheckoutPage() {
         <div className="lg:col-span-7 bg-white p-6 sm:p-8 rounded-3xl border border-[var(--line)] shadow-xs space-y-6">
           {/* STEP 1: Address */}
           {step === 1 && (
-            <div className="space-y-4">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                setStep(2);
+              }}
+              className="space-y-4"
+            >
               <h2 className="font-serif text-xl font-bold text-[var(--ink)] flex items-center gap-2">
                 <MapPin className="w-5 h-5 text-[var(--gold)]" />
                 Step 1: Insured Shipping Address
@@ -238,7 +266,7 @@ export default function CheckoutPage() {
               </p>
 
               <div className="space-y-3 text-xs">
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="space-y-1">
                     <label className="font-semibold text-[var(--ink)]">Full Name</label>
                     <input
@@ -308,14 +336,14 @@ export default function CheckoutPage() {
 
               <div className="pt-4 flex justify-end">
                 <button
-                  onClick={() => setStep(2)}
+                  type="submit"
                   className="px-6 py-3 rounded-xl bg-[var(--ink)] text-white text-xs font-semibold hover:bg-[var(--gold-deep)] transition flex items-center gap-2"
                 >
-                  <span>Continue to Delivery & Box</span>
+                  <span>Continue to Delivery &amp; Box</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
               </div>
-            </div>
+            </form>
           )}
 
           {/* STEP 2: Delivery & Packaging */}
@@ -323,7 +351,7 @@ export default function CheckoutPage() {
             <div className="space-y-5">
               <h2 className="font-serif text-xl font-bold text-[var(--ink)] flex items-center gap-2">
                 <Truck className="w-5 h-5 text-[var(--gold)]" />
-                Step 2: Delivery & Keepsake Box
+                Step 2: Delivery &amp; Keepsake Box
               </h2>
 
               <div className="p-4 rounded-2xl bg-[var(--paper)] border border-[var(--line)] space-y-2 text-xs">
@@ -332,11 +360,10 @@ export default function CheckoutPage() {
                   <span className="text-[var(--ok)] font-bold">FREE</span>
                 </div>
                 <p className="text-[11px] text-[var(--ink)]/60">
-                  Tamper-evident sealed packaging. Transit insurance covered 100% by GoldMart.
+                  Tamper-evident sealed packaging. Transit insurance covered 100% by Suwarna Setu.
                 </p>
               </div>
 
-              {/* Gift Box Option */}
               <label className="flex items-start gap-3 p-4 rounded-2xl border border-[var(--line)] hover:border-[var(--gold)] cursor-pointer transition bg-white">
                 <input
                   type="checkbox"
@@ -352,19 +379,21 @@ export default function CheckoutPage() {
                     </span>
                   </div>
                   <p className="text-[11px] text-[var(--ink)]/60">
-                    Handmade royal velvet gift case with satin ribbon & certificate envelope.
+                    Handmade royal velvet gift case with satin ribbon &amp; certificate envelope.
                   </p>
                 </div>
               </label>
 
               <div className="pt-4 flex justify-between">
                 <button
+                  type="button"
                   onClick={() => setStep(1)}
                   className="px-5 py-2.5 rounded-xl border border-[var(--line)] text-xs font-semibold text-[var(--ink)] hover:bg-[var(--paper)] transition"
                 >
                   Back
                 </button>
                 <button
+                  type="button"
                   onClick={() => setStep(3)}
                   className="px-6 py-3 rounded-xl bg-[var(--ink)] text-white text-xs font-semibold hover:bg-[var(--gold-deep)] transition flex items-center gap-2"
                 >
@@ -384,7 +413,7 @@ export default function CheckoutPage() {
               </h2>
 
               <p className="text-xs text-[var(--ink)]/60">
-                Select your payment method. This operates in <strong>Razorpay Test Mode</strong> for end-to-end checkout demonstration.
+                Select your payment method. This operates in <strong>Razorpay Test Mode</strong> and records your order immediately.
               </p>
 
               <div className="space-y-3 text-xs">
@@ -418,6 +447,7 @@ export default function CheckoutPage() {
 
               <div className="pt-4 flex justify-between">
                 <button
+                  type="button"
                   onClick={() => setStep(2)}
                   className="px-5 py-2.5 rounded-xl border border-[var(--line)] text-xs font-semibold text-[var(--ink)] hover:bg-[var(--paper)] transition"
                 >
@@ -425,14 +455,15 @@ export default function CheckoutPage() {
                 </button>
 
                 <button
-                  onClick={handlePlaceOrder}
+                  type="button"
+                  onClick={() => void handlePlaceOrder()}
                   disabled={isSubmitting}
                   className="px-8 py-3.5 rounded-xl bg-[var(--gold-deep)] text-white text-xs font-bold hover:opacity-90 transition flex items-center gap-2 shadow-lg disabled:opacity-50"
                 >
                   {isSubmitting ? (
-                    <span>Processing with Razorpay...</span>
+                    <span>Confirming Order...</span>
                   ) : (
-                    <span>Pay {formatINR(grandTotal)} & Confirm Order</span>
+                    <span>Pay {formatINR(grandTotal)} &amp; Confirm Order</span>
                   )}
                 </button>
               </div>
@@ -451,16 +482,17 @@ export default function CheckoutPage() {
               <div key={item.id} className="flex items-center gap-3 text-xs">
                 <img
                   src={item.product.images[0]}
-                  alt=""
+                  alt={item.product.title}
+                  referrerPolicy="no-referrer"
                   className="w-12 h-12 rounded-lg object-cover border border-[var(--line)]"
                 />
                 <div className="flex-1">
                   <div className="font-bold text-[var(--ink)] line-clamp-1">{item.product.title}</div>
                   <div className="text-[10px] text-[var(--ink)]/50">
-                    {item.product.karat} • {item.product.netWeightG}g • Qty {item.qty}
+                    {item.product.metalType === 'silver' ? `${item.product.silverPurity || '999'} Silver` : item.product.karat} · {item.product.netWeightG}g · Qty {item.qty}
                   </div>
                 </div>
-                <strong className="text-[var(--ink)]">
+                <strong className="text-[var(--ink)] tabular-nums">
                   {formatINR(item.lockedBreakdown.totalStatutory * item.qty)}
                 </strong>
               </div>
@@ -470,12 +502,12 @@ export default function CheckoutPage() {
           <div className="pt-3 border-t border-[var(--line)] space-y-2 text-xs text-[var(--ink)]/75">
             <div className="flex justify-between">
               <span>Total Declared Weight:</span>
-              <strong className="text-[var(--ink)]">{totalDeclaredWeight.toFixed(3)}g</strong>
+              <strong className="text-[var(--ink)] tabular-nums">{totalDeclaredWeight.toFixed(3)}g</strong>
             </div>
             {addGiftBox && (
               <div className="flex justify-between">
                 <span>Signature Keepsake Box:</span>
-                <strong className="text-[var(--ink)]">₹149.00</strong>
+                <strong className="text-[var(--ink)] tabular-nums">₹149.00</strong>
               </div>
             )}
             <div className="flex justify-between">
@@ -486,7 +518,7 @@ export default function CheckoutPage() {
 
           <div className="pt-3 border-t border-[var(--line)] flex items-baseline justify-between">
             <span className="text-xs font-bold text-[var(--ink)] uppercase">Total Amount</span>
-            <span className="text-2xl font-bold font-serif text-[var(--gold-deep)]">
+            <span className="text-2xl font-bold font-serif text-[var(--gold-deep)] tabular-nums">
               {formatINR(grandTotal)}
             </span>
           </div>

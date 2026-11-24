@@ -2,7 +2,7 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { Heart, ShoppingBag, ArrowRight } from 'lucide-react';
+import { Heart, ArrowRight } from 'lucide-react';
 import { useMarketplace } from '../../lib/context/marketplace-context';
 import { ProductCard } from '../../components/ProductCard';
 

@@ -23,10 +23,8 @@ import { useMarketplace } from '../../../lib/context/marketplace-context';
 import { formatINR } from '../../../lib/pricing';
 import { ProductCard } from '../../../components/ProductCard';
 
-function ProductDetailView() {
-  const params = useParams();
+function ProductDetailView({ slug }: { slug: string }) {
   const router = useRouter();
-  const slug = params?.slug as string;
 
   const {
     getProductBySlug,
@@ -38,12 +36,13 @@ function ProductDetailView() {
     addToRoom,
     products,
     goldRates,
+    silverRates,
     submitInquiry,
     currentUser,
     showToast,
   } = useMarketplace();
 
-  const product = getProductBySlug(slug) || products[0];
+  const product = getProductBySlug(slug);
   const [selectedImageIdx, setSelectedImageIdx] = useState(0);
   const [selectedVariant, setSelectedVariant] = useState(product?.variants[0]?.size || 'Standard');
   const [pincode, setPincode] = useState('');
@@ -54,21 +53,50 @@ function ProductDetailView() {
   // Seller Quote RFQ modal
   const [showQuoteModal, setShowQuoteModal] = useState(false);
   const [quoteQty, setQuoteQty] = useState(1);
-  const [quoteWeight, setQuoteWeight] = useState(product.netWeightG);
+  const [quoteWeight, setQuoteWeight] = useState(product?.netWeightG || 1);
   const [quoteBudget, setQuoteBudget] = useState(15000);
   const [quotePhone, setQuotePhone] = useState(currentUser?.phone || '+91 98765 43210');
   const [quoteNotes, setQuoteNotes] = useState('');
 
-  const breakdown = useMemo(() => computeProductPrice(product), [product, computeProductPrice]);
-  const isWishlisted = isInWishlist(product.id);
-
-  const similarProducts = useMemo(
-    () =>
-      products
-        .filter((p) => p.categorySlug === product.categorySlug && p.id !== product.id && p.status !== 'paused')
-        .slice(0, 4),
-    [products, product]
+  const breakdown = useMemo(
+    () => (product ? computeProductPrice(product) : null),
+    [product, computeProductPrice]
   );
+
+  const similarProducts = useMemo(() => {
+    if (!product) return [];
+    return products
+      .filter((p) => p.categorySlug === product.categorySlug && p.id !== product.id && p.status !== 'paused')
+      .slice(0, 4);
+  }, [products, product]);
+
+  if (!product || !breakdown) {
+    return (
+      <div className="max-w-3xl mx-auto px-4 py-20 text-center space-y-4">
+        <h1 className="font-serif text-3xl font-bold text-[var(--ink)]">
+          Piece Not Found
+        </h1>
+        <p className="text-xs text-[var(--muted)]">
+          The jewellery item you requested could not be found in the current catalogue.
+        </p>
+        <Link
+          href="/c/all"
+          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[var(--ink)] text-white text-xs font-semibold hover:bg-[var(--rose)] transition-colors"
+        >
+          Explore Live Catalogue
+        </Link>
+      </div>
+    );
+  }
+
+  const isWishlisted = isInWishlist(product.id);
+  const isSilver = product.metalType === 'silver';
+  const activePurityLabel = isSilver
+    ? `${product.silverPurity || '999'} Silver`
+    : `${product.karat} ${product.colour} gold`;
+  const activeSpotRate = isSilver
+    ? silverRates[product.silverPurity || '999']
+    : goldRates[product.karat];
 
   const handlePincodeCheck = (e: React.FormEvent) => {
     e.preventDefault();
@@ -182,7 +210,7 @@ function ProductDetailView() {
           <div className="space-y-2.5 border-b border-[var(--line)] pb-5">
             <div className="flex items-center justify-between text-xs text-[var(--muted)]">
               <span className="capitalize">
-                {product.categoryName} · {product.karat} {product.colour} gold · {product.netWeightG}g
+                {product.categoryName} · {activePurityLabel} · {product.netWeightG}g
               </span>
               <span className="font-mono text-[11px]">{product.huid}</span>
             </div>
@@ -227,9 +255,11 @@ function ProductDetailView() {
               </div>
 
               <div className="text-right text-xs">
-                <span className="text-[var(--muted)] block">{product.karat} Rate</span>
+                <span className="text-[var(--muted)] block">
+                  {isSilver ? `${product.silverPurity || '999'} Silver` : product.karat} Rate
+                </span>
                 <strong className="text-[var(--ok)] font-semibold tabular-nums">
-                  {formatINR(goldRates[product.karat])}/g
+                  {formatINR(activeSpotRate, isSilver)}/g
                 </strong>
               </div>
             </div>
@@ -252,7 +282,7 @@ function ProductDetailView() {
                 <div className="p-3.5 pt-2 space-y-2 text-xs border-t border-[var(--line)]">
                   <div className="flex justify-between py-1 border-b border-[var(--line)]/60">
                     <span className="text-[var(--muted)] tabular-nums">
-                      1. Gold Value ({product.netWeightG}g @ {formatINR(breakdown.ratePerGram)}/g)
+                      1. {isSilver ? 'Silver Value' : 'Gold Value'} ({product.netWeightG}g @ {formatINR(breakdown.ratePerGram, isSilver)}/g)
                     </span>
                     <strong className="text-[var(--ink)] tabular-nums">{formatINR(breakdown.goldValue, true)}</strong>
                   </div>
@@ -265,7 +295,7 @@ function ProductDetailView() {
                   </div>
 
                   <div className="flex justify-between py-1 border-b border-[var(--line)]/60">
-                    <span className="text-[var(--muted)]">3. GST on Gold</span>
+                    <span className="text-[var(--muted)]">3. GST on {isSilver ? 'Silver' : 'Gold'}</span>
                     <strong className="text-[var(--ink)] tabular-nums">{formatINR(breakdown.gstOnGold, true)}</strong>
                   </div>
 
@@ -534,6 +564,12 @@ function ProductDetailView() {
   );
 }
 
+function ProductDetailPageInner() {
+  const params = useParams();
+  const slug = (params?.slug as string) || '';
+  return <ProductDetailView key={slug} slug={slug} />;
+}
+
 export default function ProductDetailPage() {
   return (
     <Suspense
@@ -543,7 +579,7 @@ export default function ProductDetailPage() {
         </div>
       }
     >
-      <ProductDetailView />
+      <ProductDetailPageInner />
     </Suspense>
   );
 }

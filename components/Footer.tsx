@@ -56,10 +56,10 @@ export function Footer() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 grid grid-cols-2 md:grid-cols-5 gap-8 text-xs">
         <div className="col-span-2 space-y-3">
           <div className="font-serif text-2xl font-bold tracking-tight text-white">
-            Gold<span className="text-[var(--rose)]">Mart</span>
+            Suwarna <span className="text-[var(--gold)]">Setu</span>
           </div>
           <p className="text-[var(--paper)]/70 leading-relaxed max-w-sm">
-            India&apos;s fine gold jewellery marketplace connecting BIS-certified heritage artisans and B2C buyers at live bullion rates.
+            One Marketplace. Multiple Jewellery Businesses. One Trusted Experience. Connecting BIS-certified jewellers, B2C shoppers, and wholesale dealers at live bullion rates.
           </p>
           <div className="pt-1 text-xs text-[var(--gold)] flex items-center gap-1.5 font-medium">
             <ShieldCheck className="w-4 h-4" />
@@ -72,9 +72,9 @@ export function Footer() {
           <ul className="space-y-2 text-[var(--paper)]/70">
             <li><Link href="/c/rings" className="hover:text-white transition-colors">Gold Rings</Link></li>
             <li><Link href="/c/earrings" className="hover:text-white transition-colors">Earrings &amp; Studs</Link></li>
-            <li><Link href="/c/pendants" className="hover:text-white transition-colors">Pendants</Link></li>
             <li><Link href="/c/mangalsutras" className="hover:text-white transition-colors">Mangalsutras</Link></li>
-            <li><Link href="/c/bangles-bracelets" className="hover:text-white transition-colors">Bangles &amp; Bracelets</Link></li>
+            <li><Link href="/c/silver" className="hover:text-white transition-colors">Silver Jewellery</Link></li>
+            <li><Link href="/c/coins" className="hover:text-white transition-colors">Coins &amp; Bars</Link></li>
             <li><Link href="/c/chains" className="hover:text-white transition-colors">Daily Wear Chains</Link></li>
           </ul>
         </div>
@@ -83,10 +83,11 @@ export function Footer() {
           <h5 className="text-xs font-semibold text-white">Portals &amp; Account</h5>
           <ul className="space-y-2 text-[var(--paper)]/70">
             <li><Link href="/login" className="hover:text-white transition-colors text-white font-medium">Sign In / Register</Link></li>
-            <li><Link href="/gold-rate" className="hover:text-white transition-colors">Today&apos;s Gold Rate</Link></li>
+            <li><Link href="/orders" className="hover:text-white transition-colors">My Orders &amp; Invoices</Link></li>
+            <li><Link href="/gold-rate" className="hover:text-white transition-colors">Live Gold &amp; Silver Rates</Link></li>
             <li><Link href="/rooms" className="hover:text-white transition-colors">My Rooms</Link></li>
             <li><Link href="/vendor" className="hover:text-white transition-colors">Vendor Dashboard</Link></li>
-            <li><Link href="/admin" className="hover:text-white transition-colors">Admin Panel</Link></li>
+            <li><Link href="/admin" className="hover:text-white transition-colors">Admin Command Center</Link></li>
             <li><Link href="/super-admin" className="hover:text-white transition-colors">Super Admin Rules</Link></li>
           </ul>
         </div>
@@ -94,13 +95,13 @@ export function Footer() {
         <div className="space-y-2.5">
           <h5 className="text-xs font-semibold text-white">Statutory &amp; GST</h5>
           <p className="text-[11px] text-[var(--paper)]/65 leading-relaxed">
-            Default statutory tax in India: 3% GST on gold value and 5% GST on making charges, plus visible admin-configured hallmarking fees.
+            Default statutory tax in India: 3% GST on gold/silver bullion value and 5% GST on making charges, plus visible platform-configured hallmarking fees.
           </p>
         </div>
       </div>
 
       <div className="border-t border-white/10 py-6 text-center text-[11px] text-[var(--paper)]/55">
-        © 2026 GoldMart Marketplace. All rights reserved.
+        © 2026 Suwarna Setu Marketplace. All rights reserved.
       </div>
     </footer>
   );

@@ -1,0 +1,491 @@
+# Suwarna Setu — Project Plan
+
+*One Marketplace. Multiple Jewellery Businesses. One Trusted Experience.*
+
+A developer-oriented plan for a multi-vendor gold, silver and jewellery marketplace. Source: *Suwarna Setu — R&D Website & Web Application Developer Blueprint* (26 pages), restructured into an actionable plan. The admin panel is specified in section 10, with its full UI/UX in section 10A.
+
+---
+
+## 1. Vision
+
+Suwarna Setu is a digital bridge between the jewellery market and customers. It should combine:
+
+- Jewellery e-commerce and a multi-vendor marketplace
+- Live gold and silver rate integration with dynamic product pricing
+- Vendor business management and inventory
+- Wholesale / retail purchasing (B2B, after B2C)
+- Customer accounts, loyalty, and custom jewellery enquiry
+- Order and delivery management, secure payments
+- Analytics, reports and a central admin control system
+
+**Positioning:** not just an online jewellery shop, but the digital infrastructure connecting the jewellery business ecosystem.
+
+| Audience | Promise |
+|---|---|
+| Customers | Buying jewellery feels easy, transparent, secure and premium |
+| Vendors | Managing the business online is as simple as a familiar mobile app |
+| Dealers / retailers | Sourcing, comparing suppliers, quotations and repeat orders are efficient |
+| Admin | The whole marketplace is controlled from one operations dashboard |
+
+---
+
+## 2. Roles and permissions (RBAC)
+
+Every role gets its own interface; there is no single shared dashboard. RBAC applies at **page, action and data level**. A vendor must never view or modify another vendor's private records.
+
+| Role | Access |
+|---|---|
+| Super Admin | Entire platform, settings, policies, permissions |
+| Admin | Marketplace operations |
+| Finance Admin | Payments, invoices, vendor settlement |
+| Vendor Owner | Own shop and business |
+| Vendor Staff | Permissions assigned by the vendor owner |
+| B2C Customer | Shopping interface |
+| B2B Buyer | Wholesale / retail purchasing, quotations, repeat orders |
+| Guest | Browse permitted products without login |
+
+---
+
+## 3. Sitemap
+
+**Public:** Home → Shop → Categories → Product Detail → Cart → Checkout → Order Confirmation
+**Customer account:** Profile · Wishlist · Orders · Addresses · Payments · Returns · Notifications
+**Vendor panel:** Business Dashboard · Products · Inventory · Orders · Pricing · Offers · Customers · Reports
+**Admin panel:** Platform Dashboard · Users · Vendors · Categories · Pricing · Orders · Finance · CMS · Settings
+
+### 3.1 Public pages
+Home, Shop All, Gold Jewellery, Silver Jewellery, Diamond Jewellery, Coins & Bars, Categories (rings, chains, bangles, earrings…), Product Detail, Vendor Store, Search Results, Compare Products, Custom Jewellery enquiry, About, Contact, FAQ, Policies (shipping, return, privacy, terms), Login / Register, Cart, Checkout, Order Confirmation.
+
+### 3.2 Customer account pages
+My Dashboard, My Orders, Order Details, Track Order, Wishlist, Saved Designs, Recently Viewed, My Addresses, Profile, Payment History, Invoice Download, Return / Exchange Request, Notifications, Reviews & Ratings, Customer Support, Loyalty / Rewards (future).
+
+### 3.3 Vendor panel pages
+Overview Dashboard, Business Profile, Verification / KYC, Store Profile, Product Management, Add Product, Bulk Upload, Inventory / Stock, Gold Rate & Pricing Rules, Orders, Order Processing, Customer Enquiries, Quotes / B2B Requests, Offers / Discounts, Shipping Settings, Returns, Reviews, Payouts / Settlements, Transaction Ledger, Staff & Permissions, Reports, Vendor Support.
+
+### 3.4 Admin panel pages
+Super Admin Dashboard, User Management, Customer Management, Vendor Management, Vendor Verification, Vendor Approval, Product Management, Category Management, Product Moderation, Market Rate Control, Pricing Rule Configuration, Orders, Refunds, Payments, Commission Management, Vendor Settlements, Coupons & Promotions, CMS, Banner Management, SEO Management, Notifications, Support / Complaints, Analytics, Audit Logs, System Settings, Roles & Permissions.
+
+---
+
+## 4. B2C customer experience
+
+Priorities: trust, simplicity, speed, price transparency.
+
+### Home page (top to bottom)
+1. Header: logo, search, location, live gold rate, account, wishlist, cart
+2. Top navigation: Gold, Silver, Diamond, Coins, New Arrivals, Shop by Occasion
+3. Hero banner
+4. Live rate strip with last-updated timestamp
+5. Shop by category
+6. Featured / trending products
+7. Verified vendor shops
+8. Best sellers
+9. New arrivals
+10. Shop by occasion (wedding, festive, daily wear, gifting)
+11. Offers and campaigns
+12. Trust and certification information
+13. Customer reviews
+14. Footer: support, policies, vendor registration
+
+### Listing page
+- **Filters:** category, jewellery type, price range, metal, purity (22K/18K/14K/24K), weight range, stone type, occasion, vendor, availability, delivery location, rating
+- **Sorts:** price asc/desc, newest, popularity
+- **Card shows:** image, name, purity, approx. weight, making-charge info, current price, compare-at price, vendor, rating, wishlist icon, quick view, rate-update indicator
+
+### Product detail page
+Gallery with zoom and video; name; SKU; vendor with verified badge; metal, purity; gross, net and stone weight; stone details; making charge; wastage; GST/tax breakdown; live rate reference; pricing calculation; final payable price; availability; delivery estimate; quantity; Add to Cart; Buy Now; Wishlist; controlled vendor enquiry; specifications; return policy; certification; reviews; similar products.
+
+---
+
+## 5. Live gold & silver pricing engine (core technology)
+
+```
+Metal Value   = Metal Weight × Rate per gram
+Making Charge = Fixed charge or Making percentage
+Pre-Tax Total = Metal Value + Making + Wastage + Stone Value + Other Charges − Discount
+Final Price   = Pre-Tax Total + Applicable Taxes
+```
+
+The formula is configurable per product type and vendor policy, never hardcoded.
+
+**Pipeline:** Rate source (feed or authorised manual entry) → Rate processing (currency, purity, unit conversion, timestamp, validation) → Vendor pricing rules (making, wastage, stones, margin, charges, taxes) → Customer price (listing, detail, cart, checkout, order snapshot).
+
+**Illustrative sample (from the blueprint):**
+
+| Component | Example |
+|---|---|
+| 22K rate per gram | ₹6,500 |
+| Gold net weight | 10.000 g |
+| Metal value | ₹65,000 |
+| Making charges | ₹5,000 |
+| Stone value | ₹2,000 |
+| Other charge | ₹0 |
+| Subtotal | ₹72,000 |
+| Example tax (3%) | ₹2,160 |
+| **Example final total** | **₹74,160** |
+
+> The blueprint marks this as illustrative only. Making charges are normally taxed at a different GST rate than gold, so the production tax base and rates must be confirmed with a CA before launch.
+
+**Engine must include:** rate provider integration; authorised manual rate update; rate validation; timestamp; rate history; purity conversion; gold/silver unit conversion; vendor-specific rules; fixed and percentage making; product-level overrides; rate expiry; cart recalculation; checkout price lock; price-change confirmation; order-level price snapshot; audit trail for price changes; graceful fallback when the feed fails.
+
+**Critical rule:** never silently change the price after a customer has confirmed an order. At checkout, show the updated price and require acceptance if the change exceeds the configured rule.
+
+---
+
+## 6. Vendor dashboard
+
+Goal: a vendor manages the business with no technical knowledge.
+
+| Widget | Shows |
+|---|---|
+| Today's Orders | New orders, pending action |
+| Total Sales | Sales by period |
+| Products | Published, pending, rejected |
+| Stock Alerts | Low / out of stock |
+| Order Status | Processing, shipped, delivered |
+| Pending Payments | Settlement overview |
+| Recent Orders | Latest activity |
+| Top Products | Best performers |
+| Customer Enquiries | New messages, quotations |
+| Quick Actions | Add product, update stock, orders |
+
+**Product upload (6 steps):** 1 Basic product · 2 Jewellery specifications · 3 Pricing · 4 Media (photos, video, certificate) · 5 Stock & delivery · 6 Preview & submit (save draft or submit for approval).
+
+---
+
+## 7. Backend architecture
+
+Start as a **modular monolith** (cheaper to build and run than microservices; modules can be split later).
+
+| Layer | Contents |
+|---|---|
+| Frontend apps | Customer web, Vendor panel, Admin panel |
+| API layer | Authentication, authorization, validation, routing |
+| Business modules | Catalog, Vendors, Pricing, Orders, Inventory |
+| Commerce modules | Cart, Payments, Shipping, Settlement |
+| Support modules | Notifications, Reviews, CMS, Support |
+| Platform modules | Analytics, Audit, Roles, Settings |
+| Infrastructure | Database, cache, file storage, queue, monitoring, backup |
+
+### Stack (blueprint suggestion → free-tier option)
+
+| Layer | Blueprint | Free-tier build you mentioned earlier |
+|---|---|---|
+| Frontend | Next.js / React | Next.js |
+| UI | Tailwind + component library | Tailwind + shadcn/ui |
+| Backend | Node.js (NestJS) | Next.js route handlers / server actions |
+| API | REST + OpenAPI | Same |
+| Database | PostgreSQL | Supabase Postgres (RLS) |
+| Cache / queue | Redis | Add later; Vercel Cron for rate refresh |
+| Search | PostgreSQL first, OpenSearch later | Postgres full-text |
+| Media | Object storage + CDN | Supabase Storage |
+| Auth | Secure provider | Supabase Auth |
+| Payments | Approved gateway | Razorpay |
+| Hosting / CI | Managed cloud, Git pipeline | Vercel |
+| Monitoring | Errors, logs, uptime | Sentry + uptime pinger |
+
+Validate against team, budget and traffic before locking the stack.
+
+---
+
+## 8. Database design
+
+Create an ERD before implementation.
+
+| Group | Tables |
+|---|---|
+| Identity | users, user_roles, roles, permissions, addresses, sessions, login_history |
+| Vendor | vendors, vendor_profiles, vendor_documents, vendor_verifications, vendor_staff, vendor_permissions, vendor_storefronts, payout_accounts |
+| Catalogue | categories, category_attributes, products, product_variants, product_images, product_certificates, product_reviews |
+| Pricing | metal_rates, rate_sources, rate_history, purity, pricing_rules, price_overrides, price_calculation_snapshots |
+| Inventory | inventory_items, stock_ledger, stock_reservations, stock_adjustments |
+| Commerce | carts, cart_items, wishlists, checkout_sessions, orders, order_items, order_price_snapshots, order_status_history |
+| Finance | payments, payment_attempts, refunds, commissions, commission_ledger, vendor_settlements, settlement_lines, invoices |
+| Engagement | coupons, promotions, notifications, notification_preferences, support_tickets, support_messages, audit_logs |
+
+**Rules:** primary and foreign keys; indexes on search/filter/order fields; explicit currency; precise decimals for weight; **no floating point for money**; keep pricing history; soft delete only where appropriate; audit history for important actions; snapshots for completed orders; vendor isolation from day one.
+
+---
+
+## 9. Orders, payments, delivery
+
+**Lifecycle:** 01 Order created → 02 Payment pending → 03 Confirmed/paid → 04 Vendor accepts → 05 Processing & packing → 06 Shipped → 07 Delivered → 08 Completed.
+
+**Extra states:** payment failed, vendor rejected, cancellation requested, cancelled, return requested, return approved, refund processing, refund completed, dispute / support review.
+
+**Requirements:** reserve stock at checkout; prevent duplicate submissions; handle delayed and failed payment callbacks with retry; vendor accept/reject; auto stock release on cancel or timeout; shipping label and tracking integration; shipment status history; return workflow; refund processing; admin intervention controls; customer notifications; vendor settlement after eligibility rules.
+
+---
+
+## 10. Admin dashboard (platform command center)
+
+The admin panel is a **separate app** from the storefront (own route group or subdomain such as `admin.`, own layout, own login with MFA). UI/UX is in section 10A.
+
+### Dashboard metrics
+
+| Metric | Purpose |
+|---|---|
+| GMV | Total marketplace order value |
+| Net sales | Completed sale value after adjustments |
+| Orders | Orders by status |
+| Revenue | Platform earnings |
+| Commission | Marketplace commission |
+| Active vendors | Approved, active sellers |
+| Active customers | Engaged customers |
+| Conversion rate | Visitor to completed order |
+| Average order value | Order value average |
+| Pending settlements | Vendor payments due |
+| Refund rate | Refund trends |
+| Support backlog | Open unresolved tickets |
+
+### Admin control system
+Approve, reject, suspend vendors · review KYC · approve products · manage categories · edit policies · configure rates and pricing rules · manage commissions, payments, refunds, settlements · promotions and banners · website content · user reports · monitor suspicious activity · support tickets · export reports · configure roles · access audit logs.
+
+**High-risk controls:** rate overrides, payout approvals, large refunds, permission changes, vendor suspensions and financial adjustments are audited and may need **two-person approval**.
+
+---
+
+## 10A. Admin dashboard UI/UX
+
+### Principles
+1. **Operate, don't browse:** every screen answers "what needs my action now?" before showing history.
+2. **Dense but calm:** data tables and compact cards, generous row height only where actions live.
+3. **Risk is visible:** high-risk actions (rate override, payout, large refund, suspension, permission change) use a confirm dialog with a mandatory reason, and show "Awaiting second approver" when two-person approval applies.
+4. **Role-aware:** menu items and buttons a role cannot use are hidden; direct URLs show a permission-denied state.
+5. **Every state designed:** loading skeleton, empty, error, success, permission-denied.
+
+### App shell
+| Zone | Content |
+|---|---|
+| Left sidebar (240 px, collapses to 64 px icons) | Grouped navigation, see below; active item gold marker |
+| Top bar (56 px) | Global search (orders, vendors, SKUs, customers), live gold and silver rate chip with last-updated time and feed-health dot, notifications bell, "Needs approval" counter, admin avatar menu (profile, MFA, sign out) |
+| Content | Page title, breadcrumb, primary action on the right, then filters, then content |
+| Mobile (below 768 px) | Sidebar becomes a drawer; tables become stacked cards; KPI cards scroll horizontally |
+
+**Sidebar groups:** Overview (Dashboard) · Marketplace (Vendors, Vendor Verification, Products, Moderation Queue, Categories) · Sales (Orders, Refunds & Returns, Payments) · Pricing (Market Rates, Pricing Rules, Rate History) · Finance (Commission, Settlements, Invoices) · Customers (Users, Support Tickets) · Growth (Coupons, Banners, CMS, SEO, Notifications) · Insights (Analytics, Reports) · System (Roles & Permissions, Audit Logs, Settings).
+
+### Visual style
+| Token | Value | Use |
+|---|---|---|
+| Navy | `#1B2A41` | Sidebar, headings |
+| Gold | `#A67C2E` | Accent, active nav, primary buttons (used sparingly) |
+| Background | `#F6F5F2` | Page |
+| Surface | `#FFFFFF` | Cards, tables |
+| Line | `#E4E1DA` | Borders |
+| Success / Warning / Danger / Info | `#2E7D4F` / `#B7791F` / `#B42318` / `#2563A8` | Status chips, alerts |
+
+Type: Inter for UI, tabular numerals for money and weight. Radius 8 px, 1 px borders, minimal shadow. Currency in ₹ with Indian grouping (₹1,12,345). Dark mode optional later.
+
+### Dashboard home layout (desktop 1280 px+)
+1. **Action strip:** pending vendor approvals, products in moderation, refunds awaiting approval, payouts due, open tickets past SLA. Each is a clickable pill with a count.
+2. **KPI row (6 cards):** GMV, Net sales, Orders, Platform revenue (commission), Active vendors, Conversion rate. Each card: value, delta vs previous period with arrow, 30-day sparkline. Second row optional: Average order value, Pending settlements, Refund rate, Active customers, Support backlog.
+3. **Date range control:** Today, 7D, 30D, 90D, custom; applies to all widgets.
+4. **Charts (2 columns):** GMV and net sales line chart; orders by status stacked bar; sales by category donut or bar; sales by city/region table with bars.
+5. **Rate panel:** current gold (24K, 22K, 18K) and silver rate, source, last updated, feed status (Healthy, Delayed, Stale), 7-day mini chart, "Override rate" button (reason and second approval).
+6. **Tables (2 columns):** Recent orders (ID, customer, vendor, amount, status chip, time); Top vendors (name, sales, orders, rating, return rate).
+7. **Alerts feed:** suspicious logins, failed payment spikes, low-stock vendors, stale rate feed, with timestamp and a "Review" link.
+
+### Key screens
+| Screen | Layout and behaviour |
+|---|---|
+| Vendor verification | Two-pane: queue list left (status, submitted date); right pane shows business details, KYC documents in a viewer, checklist (identity, GST, PAN, bank, address), actions Approve, Request changes, Reject (reason required). |
+| Vendor management | Table: vendor, city, products, sales, commission %, status (Pending, Active, Suspended). Row click opens a drawer with profile, documents, settlement history, staff; Suspend needs reason (and second approval). |
+| Moderation queue | Card grid or table of submitted products with image, purity, weight, pricing preview; bulk approve; reject with reason templates; side-by-side diff for edited listings. |
+| Market rates | Rate inputs per metal and purity with source selector (feed or manual), validation range warning, timestamp, history table with who changed what; manual override flow with reason. |
+| Pricing rules | Rule list with scope (global, category, vendor, product), making (fixed or %), wastage, margin, tax lines, priority order; **live preview calculator** showing the full breakup for a sample weight; versioned with effective-from date. |
+| Orders | Filter bar (status, vendor, date, payment, city), saved views, status chips, bulk export; detail page with timeline (Order created to Completed plus exception states), price snapshot, payment attempts, shipment, internal notes, admin actions (cancel, force refund, reassign). |
+| Refunds & returns | Queue with reason, amount, age; approve, partial refund, reject; large refunds flagged for second approver. |
+| Settlements | Per-vendor ledger: sales, commission, refunds, adjustments, net payable; eligibility date; Generate batch, Approve (two-person for large totals), Mark paid; CSV export. |
+| Support tickets | Inbox with priority, SLA countdown, assignee; thread view with attachments, internal notes toggle, escalate. |
+| CMS, banners, SEO | Banner scheduler with preview, drag to reorder; page editor with draft and publish; SEO title, description, slug per page. |
+| Roles & permissions | Matrix (roles by modules by actions: view, create, edit, approve, export); custom role builder; MFA enforcement toggle. |
+| Audit logs | Read-only, filter by actor, action, entity, date; before and after diff; export. |
+
+### Shared components
+- **Data table:** sticky header, column chooser, sortable columns, server-side pagination (25/50/100), multi-select with bulk action bar, row action menu, saved filters, CSV export, empty state with a clear next step.
+- **Filters:** chip-based, removable, applied filters shown above the table and kept in the URL.
+- **Status chip:** colour plus text label (never colour alone) for order, payment, vendor, product and ticket states.
+- **Drawer:** detail view without leaving the list; Esc closes.
+- **Confirm dialog:** states what will happen, requires reason for high-risk actions, shows approval requirement.
+- **Toasts** for success, inline banners for errors, undo where the action is reversible.
+- **KPI card, chart card, timeline, key-value list, file viewer, date-range picker.**
+
+### Interaction and accessibility
+- Keyboard: `/` focuses search, `g` then `o` goes to Orders, Esc closes drawers, tables navigable with arrow keys.
+- WCAG 2.2 AA: 4.5:1 text contrast, visible focus rings, 44 px touch targets on mobile, labels and ARIA on icon buttons and charts (with a data table fallback for each chart).
+- Session: auto-lock after inactivity, MFA re-prompt before high-risk actions.
+- Performance: skeleton screens, server-side pagination, charts lazy-loaded; target first dashboard render under 2 s on broadband.
+
+### Wireframe: dashboard home
+
+```
++----------------------------------------------------------------------------------+
+| Logo | Search orders, vendors, SKUs...      Gold 22K ₹6,500 • 2m ago   🔔  Admin v |
++-----------+----------------------------------------------------------------------+
+| Overview  | Dashboard                                  [7D][30D][90D][Custom]    |
+|  Dashboard| [12 vendor approvals] [8 moderation] [3 refunds] [5 payouts] [2 SLA] |
+| Market... | +--------+ +--------+ +--------+ +--------+ +--------+ +--------+      |
+|  Vendors  | | GMV    | | Net    | | Orders | | Revenue| | Vendors| | Conv.  |      |
+|  Products | | ₹..  ↑ | | ₹..  ↑ | | ..   ↓ | | ₹..  ↑ | | ..   ↑ | | ..%  ↑ |      |
+| Sales     | +--------+ +--------+ +--------+ +--------+ +--------+ +--------+      |
+|  Orders   | +----------------------------+ +----------------------------------+  |
+| Pricing   | | GMV / Net sales (line)     | | Live rates + feed health         |  |
+| Finance   | |                            | | [Override rate]                  |  |
+| Customers | +----------------------------+ +----------------------------------+  |
+| Growth    | +----------------------------+ +----------------------------------+  |
+| Insights  | | Orders by status (bar)     | | Sales by category (donut)        |  |
+| System    | +----------------------------+ +----------------------------------+  |
+|           | +----------------------------+ +----------------------------------+  |
+|           | | Recent orders (table)      | | Top vendors (table)              |  |
+|           | +----------------------------+ +----------------------------------+  |
+|           | Alerts: stale rate feed • failed payments spike • suspicious login   |
++-----------+----------------------------------------------------------------------+
+```
+
+---
+
+## 11. Frontend design system
+
+- Premium, clean, modern; gold accent used selectively; readable type; high-resolution images
+- Mobile-first, sticky header where useful, fast search, simple checkout
+- Vendor panel: clean side navigation. Admin panel: data tables, filters, actions
+- Consistent buttons, inputs, cards, icons and status labels
+- Designed states: loading, empty, error, success, permission-denied
+- Mobile navigation and filters
+
+**Test sizes:** mobile 360–430 px, tablet 768–1024 px, desktop 1280 px and above.
+
+---
+
+## 12. Search and discovery
+
+- **Search by:** product name, category, vendor/shop, SKU, metal/purity, price range, weight, stone type, occasion, tags
+- **Smart discovery:** recently viewed, similar, trending, most popular, recommended, new arrivals, wishlist reminders, shop by occasion, matching sets, vendor storefront discovery
+- **Next level (later):** image search, inspiration upload, AI style recommendation, custom design enquiry, matching assistant, compare, QR product details, verified certification info
+
+Start with reliable search and rule-based recommendations; add AI once there is enough data.
+
+---
+
+## 13. Security, trust, compliance
+
+**Security:** HTTPS/TLS; secure auth; MFA for privileged accounts; RBAC; vendor data isolation; API rate limiting; input validation; XSS/CSRF/SQL-injection protection; secure upload validation; session controls; audit logs; backup and restore; encryption of sensitive data; tokenised/hosted payments; fraud and admin-action monitoring.
+
+**Trust:** verified vendor identity; accurate descriptions; clear purity and weight; certificates; transparent price breakup; clear shipping/return policy; secure payments; reviews; support; dispute management.
+
+Jewellery, hallmarking, tax, marketplace, payment, consumer-protection and privacy requirements must be confirmed with qualified professionals before launch.
+
+---
+
+## 14. Analytics and reports
+
+- **Customer:** visitors, product views, search, wishlist, add-to-cart rate, cart and checkout abandonment, conversion, repeat purchases, lifetime value
+- **Vendor:** sales by day/week/month, best sellers, views, conversion, stock alerts, orders, returns, rating, enquiries, settlement history
+- **Admin:** GMV, revenue, commission, vendor performance, customer growth, sales by category and city, payment and return trends, marketplace conversion, active vs inactive vendors, rate-feed health
+
+---
+
+## 15. API planning
+
+| Group | Scope |
+|---|---|
+| Identity | Register, login, logout, profile, role, permissions |
+| Vendor & catalogue | Vendor, storefront, products, categories, stock, images |
+| Rates & pricing | Live rates, pricing preview, calculation details |
+| Commerce | Cart, checkout, orders, cancellation, returns |
+| Finance | Payments, refunds, commission, settlements, invoices |
+| Reports | Metrics, exports, performance, audit information |
+
+**Standards:** versioned APIs, consistent errors, pagination, filtering, sorting, validation, authentication, rate limiting, request IDs, idempotency for important operations, OpenAPI docs, logging without sensitive data.
+
+---
+
+## 16. Notifications and support
+
+| Trigger | Notification |
+|---|---|
+| Account registration | Welcome / verification |
+| Vendor onboarding | Submitted / approved / rejected |
+| Order created | Order confirmation |
+| Payment | Success / failed |
+| Vendor action | New order received |
+| Order update | Processing, shipping tracking, delivery confirmation |
+| Return | Return / refund status |
+| Payout | Vendor settlement update |
+| Stock | Low inventory alert |
+| Support | Ticket update / response |
+
+Channels: in-app, email, SMS, WhatsApp, push, with consent and provider integration.
+
+**Support module:** create ticket, issue category, photo/document attachments, status, message thread, assignment, internal admin notes, priority, SLA timer, escalation, customer feedback.
+
+---
+
+## 17. QA and testing
+
+| Area | Test |
+|---|---|
+| Pricing | Gold rate, purity, weights, making, tax, rounding |
+| Market feed | Missing, delayed, stale, invalid rate |
+| Stock | Out of stock, concurrent purchases, reservation expiry |
+| Payments | Failed payment, duplicate callback, delayed callback |
+| Orders | Cancellation, vendor rejection, shipping delays |
+| Vendors | Permissions, data isolation |
+| Security | Unauthorised access, suspicious logins, data protection |
+| UI | Mobile, tablet, desktop |
+| Forms | Invalid fields, duplicate submission, error feedback |
+| Search | Typing, filters, no results, misspellings |
+| Returns | Eligibility, approval, refund status |
+| Performance | Page load, image optimisation, API response time |
+| Backup | Restore and recovery |
+
+**Acceptance criteria:** no critical security issues; price calculations verified by test cases; order pricing reproducible afterwards; rate updates timestamped with source; vendor data isolated; inventory cannot be oversold; payment events safely handled; critical workflows tested; works on mobile and desktop; dashboards have permission controls; backup and recovery tested; monitoring and alerting live; launch and rollback plan ready.
+
+---
+
+## 18. Roadmap
+
+| Phase | Name | Scope |
+|---|---|---|
+| 1 | R&D and business planning | Business rules, pricing, vendor policies, categories, roles, MVP scope |
+| 2 | UI/UX and prototype | Figma sitemap, wireframes, design system, clickable prototype, user testing |
+| 3 | Core platform | Auth, roles, vendor onboarding, catalogue, categories, database, pricing engine |
+| 4 | Marketplace and commerce | Search, product pages, cart, checkout, payment, inventory, orders, shipping |
+| 5 | Vendor and admin operations | Vendor panel, admin panel, moderation, settlements, analytics, support, audit |
+| 6 | Testing and beta | Selected customers and real vendors; validate pricing and workflows |
+| 7 | Production launch | Deploy, monitor, onboard vendors, run support, improve on feedback |
+| 8 | Scale | B2B expansion, AI discovery, mobile app, loyalty, automation, deeper analytics |
+
+### MVP priority
+
+**Must have (launch):** customer website, catalogue, vendor registration and approval, product upload, live rate system, pricing calculation, search and filters, cart and checkout, payments, orders, inventory, vendor dashboard, admin dashboard, basic reports, notifications, security, support.
+
+**Next (growth):** B2B wholesale accounts, bulk uploads, quotation and negotiation, loyalty points, advanced reports, product comparison, advanced search, vendor subscriptions, promotions.
+
+**Future:** AI jewellery assistant, image search, custom jewellery designer, mobile app, multi-branch vendor accounts, recommendation engine, QR authenticity details, advanced vendor analytics.
+
+---
+
+## 19. Handover checklist
+
+- **UI/UX:** sitemap and journeys, wireframes, Figma, responsive layouts, design system, clickable prototype, all UI states
+- **Frontend:** responsive site, customer / vendor / admin frontends, component library, API integration, validation and error handling
+- **Backend:** API docs, auth, permissions, business logic, pricing engine, order/payment logic, integrations, audit system
+- **Database:** ERD, schema, indexes, migrations, data dictionary, backup and restore, data access rules
+- **QA:** test plan, pricing test matrix, API, permission, browser/device and regression testing, bug report
+- **DevOps:** staging, production, CI/CD, monitoring, backup, security, rollback plan
+
+---
+
+## 20. End state
+
+Customers buy easily and securely. Vendors run their business like using a familiar app. Dealers source, compare and reorder efficiently. Admin controls everything from one dashboard. Frontend, backend, database, pricing, inventory, payments, notifications and reporting work as one connected ecosystem.
+
+---
+
+## Open items to confirm
+
+1. GST treatment for gold vs making charges, and hallmark/HUID obligations (CA / legal review).
+2. Whether B2B launches with the MVP or after (the blueprint lists it under "Next").
+3. Final stack: NestJS + Redis as in the blueprint, or the Next.js + Supabase + Vercel free-tier path.
+4. Payout model and commission rules for vendors.

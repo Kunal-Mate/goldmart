@@ -32,9 +32,11 @@ export default function LoginPage() {
   const [mode, setMode] = useState<'signin' | 'signup' | 'vendor'>('signin');
   const [showPassword, setShowPassword] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [infoMsg, setInfoMsg] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Sign In state
-  const [email, setEmail] = useState('customer@goldmart.in');
+  const [email, setEmail] = useState('customer@suwarnasetu.in');
   const [password, setPassword] = useState('password123');
 
   // Buyer Sign Up state
@@ -56,21 +58,27 @@ export default function LoginPage() {
 
   const routeForRole = (role: UserRole) => {
     if (role === 'super_admin') return '/super-admin';
-    if (role === 'admin') return '/admin';
-    if (role === 'vendor') return '/vendor';
-    if (role === 'agent') return '/admin';
+    if (role === 'admin' || role === 'finance_admin' || role === 'agent') return '/admin';
+    if (role === 'vendor' || role === 'vendor_staff') return '/vendor';
+    if (role === 'dealer') return '/orders';
     return '/';
   };
 
-  const handleSignIn = (e: React.FormEvent) => {
+  const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
-    const res = loginWithEmail(email, password);
-    if (!res.ok || !res.user) {
-      setErrorMsg(res.error || 'Unable to sign in');
-      return;
+    setInfoMsg(null);
+    setIsSubmitting(true);
+    try {
+      const res = await loginWithEmail(email, password);
+      if (!res.ok || !res.user) {
+        setErrorMsg(res.error || 'Unable to sign in');
+        return;
+      }
+      router.push(routeForRole(res.user.role));
+    } finally {
+      setIsSubmitting(false);
     }
-    router.push(routeForRole(res.user.role));
   };
 
   const handleQuickRole = (role: UserRole) => {
@@ -78,36 +86,58 @@ export default function LoginPage() {
     router.push(routeForRole(user.role));
   };
 
-  const handleCustomerSignUp = (e: React.FormEvent) => {
+  const handleCustomerSignUp = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
-    const res = registerCustomer(regName, regEmail, regPhone, regPassword);
-    if (!res.ok) {
-      setErrorMsg(res.error || 'Registration failed');
-      return;
+    setInfoMsg(null);
+    setIsSubmitting(true);
+    try {
+      const res = await registerCustomer(regName, regEmail, regPhone, regPassword);
+      if (!res.ok) {
+        setErrorMsg(res.error || 'Registration failed');
+        return;
+      }
+      if (res.requiresEmailConfirmation) {
+        setInfoMsg('Account created. Check your inbox to confirm your email before signing in.');
+        setMode('signin');
+        return;
+      }
+      router.push('/');
+    } finally {
+      setIsSubmitting(false);
     }
-    router.push('/');
   };
 
-  const handleVendorSignUp = (e: React.FormEvent) => {
+  const handleVendorSignUp = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
-    const res = registerVendor({
-      businessName: vBusinessName,
-      fullName: vContactName,
-      email: vEmail,
-      phone: vPhone,
-      city: vCity,
-      gstin: vGstin,
-      pan: vPan,
-      bisLicense: vBis,
-      password: vPassword,
-    });
-    if (!res.ok) {
-      setErrorMsg(res.error || 'Vendor registration failed');
-      return;
+    setInfoMsg(null);
+    setIsSubmitting(true);
+    try {
+      const res = await registerVendor({
+        businessName: vBusinessName,
+        fullName: vContactName,
+        email: vEmail,
+        phone: vPhone,
+        city: vCity,
+        gstin: vGstin,
+        pan: vPan,
+        bisLicense: vBis,
+        password: vPassword,
+      });
+      if (!res.ok) {
+        setErrorMsg(res.error || 'Vendor registration failed');
+        return;
+      }
+      if (res.requiresEmailConfirmation) {
+        setInfoMsg('Seller application created! Please verify your email and sign in.');
+        setMode('signin');
+        return;
+      }
+      router.push('/vendor');
+    } finally {
+      setIsSubmitting(false);
     }
-    router.push('/vendor');
   };
 
   return (
@@ -117,7 +147,7 @@ export default function LoginPage() {
         <div className="lg:col-span-7 bg-white rounded-2xl border border-[var(--line)] p-6 sm:p-10 space-y-6">
           <div className="space-y-1.5">
             <span className="text-xs font-semibold text-[var(--rose)]">
-              GoldMart Unified Access
+              Suwarna Setu Unified Access
             </span>
             <h1 className="font-serif text-3xl sm:text-4xl font-bold text-[var(--ink)]">
               Sign In or Register
@@ -149,7 +179,7 @@ export default function LoginPage() {
                 </Link>
                 <button
                   type="button"
-                  onClick={logout}
+                  onClick={() => void logout()}
                   className="p-2 rounded-lg border border-[var(--line)] bg-white text-[var(--bad)] hover:bg-red-50 transition-colors"
                   title="Sign Out"
                   aria-label="Sign Out"
@@ -206,6 +236,12 @@ export default function LoginPage() {
             </div>
           )}
 
+          {infoMsg && (
+            <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-medium text-[var(--ok)]">
+              {infoMsg}
+            </div>
+          )}
+
           {/* MODE 1: SIGN IN */}
           {mode === 'signin' && (
             <form onSubmit={handleSignIn} className="space-y-4 text-xs">
@@ -217,7 +253,7 @@ export default function LoginPage() {
                   type="text"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="e.g. customer@goldmart.in"
+                  placeholder="e.g. customer@suwarnasetu.in"
                   className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] focus:bg-white focus:outline-none focus:border-[var(--rose)]"
                   required
                 />
@@ -244,15 +280,16 @@ export default function LoginPage() {
                   </button>
                 </div>
                 <span className="text-[11px] text-[var(--muted)] block">
-                  Demo password for all preset accounts: <code className="font-mono">password123</code>
+                  Demo password for preset accounts: <code className="font-mono">password123</code>
                 </span>
               </div>
 
               <button
                 type="submit"
-                className="w-full py-3 px-4 rounded-xl bg-[var(--ink)] text-white text-xs font-semibold hover:bg-[var(--rose)] transition-colors flex items-center justify-center gap-2"
+                disabled={isSubmitting}
+                className="w-full py-3 px-4 rounded-xl bg-[var(--ink)] text-white text-xs font-semibold hover:bg-[var(--rose)] transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
               >
-                <span>Sign In to GoldMart</span>
+                <span>{isSubmitting ? 'Signing In...' : 'Sign In to Suwarna Setu'}</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             </form>
@@ -313,14 +350,15 @@ export default function LoginPage() {
 
               <button
                 type="submit"
-                className="w-full py-3 px-4 rounded-xl bg-[var(--ink)] text-white text-xs font-semibold hover:bg-[var(--rose)] transition-colors"
+                disabled={isSubmitting}
+                className="w-full py-3 px-4 rounded-xl bg-[var(--ink)] text-white text-xs font-semibold hover:bg-[var(--rose)] transition-colors disabled:opacity-50"
               >
-                Create Buyer Account
+                {isSubmitting ? 'Creating Account...' : 'Create Buyer Account'}
               </button>
             </form>
           )}
 
-          {/* MODE 3: VENDOR / SELLER REGISTRATION (IndiaMART Style) */}
+          {/* MODE 3: VENDOR / SELLER REGISTRATION */}
           {mode === 'vendor' && (
             <form onSubmit={handleVendorSignUp} className="space-y-4 text-xs">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
@@ -435,9 +473,10 @@ export default function LoginPage() {
 
               <button
                 type="submit"
-                className="w-full py-3 px-4 rounded-xl bg-[var(--ink)] text-white text-xs font-semibold hover:bg-[var(--gold-deep)] transition-colors"
+                disabled={isSubmitting}
+                className="w-full py-3 px-4 rounded-xl bg-[var(--ink)] text-white text-xs font-semibold hover:bg-[var(--gold-deep)] transition-colors disabled:opacity-50"
               >
-                Submit KYC &amp; Open Seller Dashboard
+                {isSubmitting ? 'Submitting KYC...' : 'Submit KYC & Open Seller Dashboard'}
               </button>
             </form>
           )}
@@ -461,38 +500,52 @@ export default function LoginPage() {
             {[
               {
                 role: 'customer' as UserRole,
-                title: 'Customer (Priya Patel)',
-                desc: 'Browse fine gold, save My Rooms, submit RFQs & checkout',
-                email: 'customer@goldmart.in',
+                title: 'B2C Customer (Priya Patel)',
+                desc: 'Shop gold & silver, track orders, download invoices & send RFQs',
+                email: 'customer@suwarnasetu.in',
                 icon: User,
               },
               {
+                role: 'dealer' as UserRole,
+                title: 'B2B Buyer (Aarav Bullion Traders)',
+                desc: 'Wholesale sourcing, supplier quotations & repeat bulk orders',
+                email: 'b2b@suwarnasetu.in',
+                icon: Store,
+              },
+              {
                 role: 'vendor' as UserRole,
-                title: 'Verified Seller (Zaveri & Sons)',
-                desc: 'Manage listings, reply to buyer RFQs, dispatch orders & payouts',
+                title: 'Vendor Owner (Zaveri & Sons)',
+                desc: '6-step product upload, orders, B2B RFQs & settlement ledger',
                 email: 'vendor@zaveri.in',
                 icon: Store,
               },
               {
+                role: 'vendor_staff' as UserRole,
+                title: 'Vendor Staff (Rutuja Kulkarni)',
+                desc: 'Scoped catalog & packing/dispatch fulfillment for Zaveri & Sons',
+                email: 'staff@zaveri.in',
+                icon: User,
+              },
+              {
+                role: 'finance_admin' as UserRole,
+                title: 'Finance Admin (Siddharth Joshi)',
+                desc: 'Payments, commission ledger, refunds & vendor payout batches',
+                email: 'finance@suwarnasetu.in',
+                icon: Scale,
+              },
+              {
                 role: 'admin' as UserRole,
                 title: 'Operations Admin (Meera Krishnan)',
-                desc: 'Approve vendor KYC, moderate products & settle weight refunds',
-                email: 'admin@goldmart.in',
+                desc: 'Command center: vendor KYC, moderation, orders & rate feed',
+                email: 'admin@suwarnasetu.in',
                 icon: LayoutDashboard,
               },
               {
                 role: 'super_admin' as UserRole,
                 title: 'Super Admin (Vikramaditya Rao)',
-                desc: 'Add pricing parameters, override bullion rates & manage RBAC',
-                email: 'superadmin@goldmart.in',
+                desc: 'Dynamic pricing parameters, tax guardrails, bullion overrides & RBAC',
+                email: 'superadmin@suwarnasetu.in',
                 icon: Shield,
-              },
-              {
-                role: 'agent' as UserRole,
-                title: 'Purity Field Agent (Rajesh Sharma)',
-                desc: 'Verify hallmarked weights at dispatch & trigger auto-refunds',
-                email: 'agent@goldmart.in',
-                icon: Scale,
               },
             ].map((item) => {
               const Icon = item.icon;

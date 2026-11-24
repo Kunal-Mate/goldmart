@@ -15,20 +15,48 @@ import {
   Download,
   X,
   CheckCircle2,
+  AlertTriangle,
+  ArrowRight,
+  ArrowLeft,
 } from 'lucide-react';
-import { useMarketplace } from '../../lib/context/marketplace-context';
+import { useMarketplace, OrderLifecycleStage } from '../../lib/context/marketplace-context';
 import { formatINR, Karat } from '../../lib/pricing';
+import { MetalType, SilverPurity } from '../../lib/data/mock-catalog';
 import { PortalGuard } from '../../components/PortalGuard';
+
+const CATEGORY_LABELS: Record<string, string> = {
+  rings: 'Rings',
+  earrings: 'Earrings',
+  pendants: 'Pendants',
+  mangalsutras: 'Mangalsutras',
+  'bangles-bracelets': 'Bangles & Bracelets',
+  chains: 'Chains',
+  silver: 'Silver Jewellery',
+  coins: 'Coins & Bars',
+};
+
+const UPLOAD_STEPS = [
+  'Basic Details',
+  'Metal & Purity',
+  'Pricing & Making',
+  'Media & HUID',
+  'Stock & Delivery',
+  'Preview & Publish',
+];
 
 function VendorDashboardContent() {
   const {
     currentUser,
     products,
     computeProductPrice,
+    computeCustomPrice,
+    goldRates,
+    silverRates,
     addVendorProduct,
     toggleProductStatus,
     ordersQueue,
     dispatchOrderToAgent,
+    advanceOrderLifecycle,
     rfqInquiries,
     sendVendorQuote,
     priceRules,
@@ -40,17 +68,23 @@ function VendorDashboardContent() {
     'overview' | 'catalogue' | 'inquiries' | 'orders' | 'payouts' | 'kyc'
   >('overview');
   const [searchQuery, setSearchQuery] = useState('');
-  const [showAddModal, setShowAddModal] = useState(false);
 
-  // Add New Design Form
+  // 6-Step Guided Upload Modal
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [uploadStep, setUploadStep] = useState(1);
   const [newTitle, setNewTitle] = useState('');
   const [newCategorySlug, setNewCategorySlug] = useState('rings');
+  const [newMetalType, setNewMetalType] = useState<MetalType>('gold');
+  const [newSilverPurity, setNewSilverPurity] = useState<SilverPurity>('999');
   const [newKarat, setNewKarat] = useState<Karat>('18K');
   const [newColour, setNewColour] = useState<'yellow' | 'rose' | 'white'>('yellow');
   const [newWeight, setNewWeight] = useState(1.25);
   const [newMakingPct, setNewMakingPct] = useState(priceRules.makingChargePercent);
-  const [newHuid, setNewHuid] = useState('HUID-MH-98124');
+  const [newWastagePct, setNewWastagePct] = useState(0);
+  const [newStoneCharge, setNewStoneCharge] = useState(0);
+  const [newHuid, setNewHuid] = useState('HUID-SS-98124');
   const [newDesc, setNewDesc] = useState('');
+  const [newSizeLabel, setNewSizeLabel] = useState('Standard');
   const [newStock, setNewStock] = useState(12);
 
   // Quote Reply Modal
@@ -58,8 +92,11 @@ function VendorDashboardContent() {
   const [quoteAmount, setQuoteAmount] = useState<number>(30000);
   const [quoteReply, setQuoteReply] = useState('');
 
+  const isStaff = currentUser?.role === 'vendor_staff';
   const activeVendorName =
-    currentUser?.role === 'vendor' && currentUser.fullName
+    currentUser?.vendorId === 'v-01' || isStaff
+      ? 'Zaveri & Sons Jewellers'
+      : currentUser?.role === 'vendor' && currentUser.fullName
       ? currentUser.fullName
       : 'Zaveri & Sons Jewellers';
 
@@ -73,12 +110,20 @@ function VendorDashboardContent() {
     );
     const base = owned.length > 0 ? owned : products.filter((p) => p.vendorName.includes('Zaveri'));
     if (!searchQuery.trim()) return base;
+    const q = searchQuery.toLowerCase();
     return base.filter(
-      (p) =>
-        p.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        p.huid.toLowerCase().includes(searchQuery.toLowerCase())
+      (p) => p.title.toLowerCase().includes(q) || p.huid.toLowerCase().includes(q)
     );
   }, [products, activeVendorName, vendorRecord, searchQuery]);
+
+  const lowStockProducts = useMemo(
+    () =>
+      vendorProducts.filter((p) => {
+        const minStock = p.variants.length > 0 ? Math.min(...p.variants.map((v) => v.stock)) : 0;
+        return minStock <= 5;
+      }),
+    [vendorProducts]
+  );
 
   const vendorOrders = useMemo(
     () =>
@@ -91,42 +136,71 @@ function VendorDashboardContent() {
   const vendorInquiries = useMemo(
     () =>
       rfqInquiries.filter(
-        (r) => r.vendorName === activeVendorName || r.vendorId === vendorRecord?.id || r.vendorName.includes('Zaveri')
+        (r) =>
+          r.vendorName === activeVendorName ||
+          r.vendorId === vendorRecord?.id ||
+          r.vendorName.includes('Zaveri')
       ),
     [rfqInquiries, activeVendorName, vendorRecord]
   );
 
   const openRfqCount = vendorInquiries.filter((r) => r.status === 'open').length;
 
-  const categoryLabels: Record<string, string> = {
-    rings: 'Rings',
-    earrings: 'Earrings',
-    pendants: 'Pendants',
-    mangalsutras: 'Mangalsutras',
-    'bangles-bracelets': 'Bangles & Bracelets',
-    chains: 'Chains',
-    'nose-pins': 'Nose Pins',
+  const liveStepPreview = useMemo(() => {
+    const spot =
+      newMetalType === 'silver' ? silverRates[newSilverPurity] : goldRates[newKarat];
+    const base = computeCustomPrice(spot, newWeight, newKarat, newMakingPct);
+    const extraWastage = Math.round(spot * newWeight * (newWastagePct / 100));
+    return base.totalDisplay + extraWastage + newStoneCharge;
+  }, [
+    newMetalType,
+    newSilverPurity,
+    newKarat,
+    newWeight,
+    newMakingPct,
+    newWastagePct,
+    newStoneCharge,
+    goldRates,
+    silverRates,
+    computeCustomPrice,
+  ]);
+
+  const openUploadWizard = () => {
+    setNewMakingPct(priceRules.makingChargePercent);
+    setUploadStep(1);
+    setShowAddModal(true);
   };
 
-  const handleAddProduct = (e: React.FormEvent) => {
-    e.preventDefault();
-    const clampedMaking = Math.min(
-      Math.max(newMakingPct, priceRules.minMakingPercent),
-      priceRules.maxMakingPercent
-    );
+  const handlePublishProduct = () => {
+    if (!newTitle.trim()) {
+      showToast('Please provide a jewellery title in Step 1.');
+      setUploadStep(1);
+      return;
+    }
+    const clampedMaking =
+      newMetalType === 'silver'
+        ? newMakingPct
+        : Math.min(Math.max(newMakingPct, priceRules.minMakingPercent), priceRules.maxMakingPercent);
+
     addVendorProduct({
       title: newTitle.trim(),
       categorySlug: newCategorySlug,
-      categoryName: categoryLabels[newCategorySlug] || 'Rings',
-      karat: newKarat,
+      categoryName: CATEGORY_LABELS[newCategorySlug] || 'Rings',
+      metalType: newMetalType,
+      silverPurity: newMetalType === 'silver' ? newSilverPurity : undefined,
+      karat: newMetalType === 'silver' ? '24K' : newKarat,
       colour: newColour,
       netWeightG: newWeight,
       makingRuleValue: clampedMaking,
+      wastagePercent: newWastagePct,
+      stoneCharge: newStoneCharge,
       huid: newHuid.trim(),
       description: newDesc.trim(),
+      sizeLabel: newSizeLabel.trim() || 'Standard',
       stock: newStock,
     });
     setShowAddModal(false);
+    setUploadStep(1);
     setNewTitle('');
     setNewDesc('');
   };
@@ -145,19 +219,44 @@ function VendorDashboardContent() {
 
   const handleExportCsv = () => {
     const rows = [
-      ['Order ID', 'Customer', 'Item', 'Amount INR', 'Commission (10% Making)', 'Status'].join(','),
+      [
+        'Order ID',
+        'Customer',
+        'Item',
+        'Gross INR',
+        'Commission INR',
+        'Settlement Status',
+        'Lifecycle Stage',
+      ].join(','),
       ...vendorOrders.map((o) =>
-        [o.id, `"${o.customer}"`, `"${o.productTitle}"`, o.totalAmount, Math.round(o.totalAmount * 0.012), o.status].join(',')
+        [
+          o.id,
+          `"${o.customer}"`,
+          `"${o.productTitle}"`,
+          o.totalAmount,
+          o.commissionAmount,
+          o.settlementStatus,
+          o.lifecycleStage,
+        ].join(',')
       ),
     ].join('\n');
     const blob = new Blob([rows], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `goldmart-vendor-payouts.csv`;
+    a.download = `suwarna-setu-vendor-payouts.csv`;
     a.click();
     URL.revokeObjectURL(url);
     showToast('Downloaded vendor payout CSV statement.');
+  };
+
+  const nextVendorLifecycleAction = (
+    stage: OrderLifecycleStage
+  ): { next: OrderLifecycleStage; label: string } | null => {
+    if (stage === 'confirmed') return { next: 'vendor_accepted', label: 'Accept Order' };
+    if (stage === 'vendor_accepted') return { next: 'packing', label: 'Pack & Tag HUID' };
+    if (stage === 'packing') return { next: 'shipped', label: 'Mark Shipped' };
+    return null;
   };
 
   const navItems = [
@@ -176,13 +275,14 @@ function VendorDashboardContent() {
         <div className="space-y-6">
           <div className="pb-4 border-b border-white/10 space-y-1">
             <span className="text-[11px] font-semibold text-[var(--gold)] block">
-              Seller Workspace
+              Suwarna Setu {isStaff ? 'Vendor Staff' : 'Seller Workspace'}
             </span>
             <h2 className="font-serif text-xl font-bold text-white truncate">
               {vendorRecord?.name || activeVendorName}
             </h2>
             <p className="text-[11px] text-white/60">
-              {vendorRecord?.city} · {vendorRecord?.status === 'approved' ? 'BIS Verified' : 'KYC Pending Review'}
+              {vendorRecord?.city} ·{' '}
+              {vendorRecord?.status === 'approved' ? 'BIS Verified' : 'KYC Under Review'}
             </p>
           </div>
 
@@ -234,7 +334,6 @@ function VendorDashboardContent() {
 
       {/* Main Dashboard Workspace */}
       <div className="flex-1 p-6 sm:p-8 lg:p-10 space-y-8 overflow-y-auto">
-        {/* Top Breadcrumb Bar */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-[var(--line)]">
           <div>
             <div className="text-xs text-[var(--muted)] flex items-center gap-1.5">
@@ -244,9 +343,9 @@ function VendorDashboardContent() {
             </div>
             <h1 className="font-serif text-3xl font-bold text-[var(--ink)] mt-0.5">
               {activeTab === 'overview' && 'Seller Performance Overview'}
-              {activeTab === 'catalogue' && 'Live Gold Jewellery Catalogue'}
+              {activeTab === 'catalogue' && 'Live Gold & Silver Catalogue'}
               {activeTab === 'inquiries' && 'Buyer Inquiries & Custom RFQs'}
-              {activeTab === 'orders' && 'Orders & Purity Dispatch'}
+              {activeTab === 'orders' && 'Orders, Lifecycle & Purity Dispatch'}
               {activeTab === 'payouts' && 'Settlements & Commission Ledger'}
               {activeTab === 'kyc' && 'Business KYC & BIS Licences'}
             </h1>
@@ -254,11 +353,11 @@ function VendorDashboardContent() {
 
           <button
             type="button"
-            onClick={() => setShowAddModal(true)}
+            onClick={openUploadWizard}
             className="px-4 py-2.5 rounded-xl bg-[var(--ink)] text-white text-xs font-semibold hover:bg-[var(--rose)] transition-colors flex items-center gap-2 whitespace-nowrap self-start sm:self-auto"
           >
             <Plus className="w-4 h-4" />
-            <span>Add New Gold Design</span>
+            <span>Add Design (6-Step Upload)</span>
           </button>
         </div>
 
@@ -275,7 +374,7 @@ function VendorDashboardContent() {
               </div>
 
               <div className="p-5 rounded-2xl bg-white border border-[var(--line)] space-y-1">
-                <span className="text-xs text-[var(--muted)] font-medium">Total Listed Gold</span>
+                <span className="text-xs text-[var(--muted)] font-medium">Total Listed Metal</span>
                 <div className="text-2xl font-bold text-[var(--ink)] tabular-nums">
                   {vendorProducts.reduce((sum, p) => sum + p.netWeightG, 0).toFixed(2)} g
                 </div>
@@ -291,15 +390,38 @@ function VendorDashboardContent() {
               </div>
 
               <div className="p-5 rounded-2xl bg-white border border-[var(--line)] space-y-1">
-                <span className="text-xs text-[var(--muted)] font-medium">Settled Payouts (MTD)</span>
+                <span className="text-xs text-[var(--muted)] font-medium">Gross Store Sales</span>
                 <div className="text-2xl font-bold text-[var(--gold-deep)] tabular-nums">
-                  ₹3,42,800
+                  {formatINR(vendorRecord?.totalSalesINR || 284500)}
                 </div>
                 <span className="text-[11px] text-[var(--ok)] font-medium">
-                  {priceRules.vendorCommissionPercent}% making commission only
+                  {priceRules.vendorCommissionPercent}% making commission
                 </span>
               </div>
             </div>
+
+            {lowStockProducts.length > 0 && (
+              <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                <div className="flex items-start gap-2.5">
+                  <AlertTriangle className="w-4 h-4 text-[var(--warn)] shrink-0 mt-0.5" />
+                  <div>
+                    <strong className="text-[var(--ink)] block">
+                      Low-Stock Alert ({lowStockProducts.length} SKU{lowStockProducts.length > 1 ? 's' : ''} ≤ 5 units)
+                    </strong>
+                    <span className="text-[var(--muted)]">
+                      {lowStockProducts.map((p) => p.title).slice(0, 3).join(', ')}
+                    </span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('catalogue')}
+                  className="px-3.5 py-1.5 rounded-lg bg-white border border-amber-300 font-semibold text-[var(--ink)] hover:border-[var(--rose)] whitespace-nowrap shrink-0"
+                >
+                  Review Inventory
+                </button>
+              </div>
+            )}
 
             <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
               <div className="xl:col-span-7 bg-white rounded-2xl border border-[var(--line)] overflow-hidden">
@@ -327,7 +449,7 @@ function VendorDashboardContent() {
                       <div className="flex items-center gap-3 shrink-0">
                         <span className="font-bold text-[var(--ink)] tabular-nums">{formatINR(ord.totalAmount)}</span>
                         <span className="text-[11px] font-semibold text-[var(--gold-deep)] capitalize">
-                          {ord.status.replace(/_/g, ' ')}
+                          {ord.lifecycleStage.replace(/_/g, ' ')}
                         </span>
                       </div>
                     </div>
@@ -379,7 +501,7 @@ function VendorDashboardContent() {
                 />
               </div>
               <span className="text-xs text-[var(--muted)]">
-                Prices auto-sync with live bullion rates &amp; Super Admin parameters
+                Prices auto-sync with live Gold &amp; Silver rates
               </span>
             </div>
 
@@ -388,8 +510,9 @@ function VendorDashboardContent() {
                 <thead className="bg-[var(--paper)] text-[var(--muted)] font-semibold border-b border-[var(--line)]">
                   <tr>
                     <th className="p-3.5">Design</th>
-                    <th className="p-3.5">Karat</th>
+                    <th className="p-3.5">Purity</th>
                     <th className="p-3.5 text-right">Weight (g)</th>
+                    <th className="p-3.5 text-right">Stock</th>
                     <th className="p-3.5">HUID</th>
                     <th className="p-3.5 text-right">Live Price</th>
                     <th className="p-3.5">Status</th>
@@ -400,6 +523,7 @@ function VendorDashboardContent() {
                   {vendorProducts.map((product) => {
                     const price = computeProductPrice(product);
                     const isPaused = product.status === 'paused';
+                    const totalStock = product.variants.reduce((s, v) => s + v.stock, 0);
                     return (
                       <tr key={product.id} className="hover:bg-[var(--paper)] transition-colors">
                         <td className="p-3.5 flex items-center gap-3">
@@ -418,8 +542,13 @@ function VendorDashboardContent() {
                             </div>
                           </div>
                         </td>
-                        <td className="p-3.5 font-semibold text-[var(--ink)]">{product.karat}</td>
+                        <td className="p-3.5 font-semibold text-[var(--ink)]">
+                          {product.metalType === 'silver' ? `${product.silverPurity || '999'} Silver` : product.karat}
+                        </td>
                         <td className="p-3.5 text-right font-mono tabular-nums">{product.netWeightG.toFixed(3)}</td>
+                        <td className={`p-3.5 text-right font-mono tabular-nums ${totalStock <= 5 ? 'text-[var(--warn)] font-bold' : ''}`}>
+                          {totalStock}
+                        </td>
                         <td className="p-3.5 font-mono text-[var(--gold-deep)]">{product.huid}</td>
                         <td className="p-3.5 text-right font-bold text-[var(--ink)] tabular-nums">
                           {formatINR(price.totalDisplay)}
@@ -447,7 +576,7 @@ function VendorDashboardContent() {
           </div>
         )}
 
-        {/* TAB: INDIA MART STYLE BUYER INQUIRIES (RFQs) */}
+        {/* TAB: BUYER INQUIRIES (RFQs) */}
         {activeTab === 'inquiries' && (
           <div className="space-y-4">
             {vendorInquiries.length === 0 ? (
@@ -469,7 +598,7 @@ function VendorDashboardContent() {
                     </div>
                     <span
                       className={`font-semibold capitalize ${
-                        inq.status === 'quoted' ? 'text-[var(--ok)]' : 'text-[var(--warn)]'
+                        inq.status === 'quoted' || inq.status === 'closed' ? 'text-[var(--ok)]' : 'text-[var(--warn)]'
                       }`}
                     >
                       Status: {inq.status}
@@ -527,7 +656,7 @@ function VendorDashboardContent() {
           </div>
         )}
 
-        {/* TAB: ORDERS & DISPATCH */}
+        {/* TAB: ORDERS & LIFECYCLE DISPATCH */}
         {activeTab === 'orders' && (
           <div className="bg-white rounded-2xl border border-[var(--line)] overflow-hidden">
             <div className="overflow-x-auto">
@@ -539,41 +668,57 @@ function VendorDashboardContent() {
                     <th className="p-3.5">Item</th>
                     <th className="p-3.5 text-right">Weight (g)</th>
                     <th className="p-3.5 text-right">Order Value</th>
-                    <th className="p-3.5">Status</th>
-                    <th className="p-3.5 text-right">Dispatch Actions</th>
+                    <th className="p-3.5">Lifecycle Stage</th>
+                    <th className="p-3.5">Purity Check</th>
+                    <th className="p-3.5 text-right">Fulfilment Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--line)]">
-                  {vendorOrders.map((ord) => (
-                    <tr key={ord.id} className="hover:bg-[var(--paper)] transition-colors">
-                      <td className="p-3.5 font-mono font-bold text-[var(--ink)]">{ord.id}</td>
-                      <td className="p-3.5 font-medium text-[var(--ink)]">{ord.customer}</td>
-                      <td className="p-3.5 text-[var(--muted)]">{ord.productTitle}</td>
-                      <td className="p-3.5 text-right font-mono tabular-nums">{ord.declaredWeightG.toFixed(3)}</td>
-                      <td className="p-3.5 text-right font-bold tabular-nums">{formatINR(ord.totalAmount)}</td>
-                      <td className="p-3.5 capitalize font-semibold text-[var(--gold-deep)]">
-                        {ord.status.replace(/_/g, ' ')}
-                      </td>
-                      <td className="p-3.5 text-right space-x-2 whitespace-nowrap">
-                        <button
-                          type="button"
-                          onClick={() => showToast(`Printed Packing Slip & BIS HUID Tag for ${ord.id}`)}
-                          className="px-3 py-1.5 rounded-lg border border-[var(--line)] font-semibold hover:border-[var(--ink)]"
-                        >
-                          Packing Slip
-                        </button>
-                        {ord.status === 'pending_dispatch' && (
+                  {vendorOrders.map((ord) => {
+                    const nextAction = nextVendorLifecycleAction(ord.lifecycleStage);
+                    return (
+                      <tr key={ord.id} className="hover:bg-[var(--paper)] transition-colors">
+                        <td className="p-3.5 font-mono font-bold text-[var(--ink)]">{ord.id}</td>
+                        <td className="p-3.5 font-medium text-[var(--ink)]">{ord.customer}</td>
+                        <td className="p-3.5 text-[var(--muted)]">{ord.productTitle}</td>
+                        <td className="p-3.5 text-right font-mono tabular-nums">{ord.declaredWeightG.toFixed(3)}</td>
+                        <td className="p-3.5 text-right font-bold tabular-nums">{formatINR(ord.totalAmount)}</td>
+                        <td className="p-3.5 capitalize font-semibold text-[var(--ink)]">
+                          {ord.lifecycleStage.replace(/_/g, ' ')}
+                        </td>
+                        <td className="p-3.5 capitalize font-semibold text-[var(--gold-deep)]">
+                          {ord.status.replace(/_/g, ' ')}
+                        </td>
+                        <td className="p-3.5 text-right space-x-2 whitespace-nowrap">
+                          {nextAction && (
+                            <button
+                              type="button"
+                              onClick={() => advanceOrderLifecycle(ord.id, nextAction.next)}
+                              className="px-3 py-1.5 rounded-lg bg-[var(--ink)] text-white font-semibold hover:bg-[var(--rose)]"
+                            >
+                              {nextAction.label}
+                            </button>
+                          )}
+                          {ord.status === 'pending_dispatch' && (
+                            <button
+                              type="button"
+                              onClick={() => dispatchOrderToAgent(ord.id)}
+                              className="px-3 py-1.5 rounded-lg border border-[var(--gold)] text-[var(--gold-deep)] font-semibold hover:bg-amber-50"
+                            >
+                              Dispatch to Agent
+                            </button>
+                          )}
                           <button
                             type="button"
-                            onClick={() => dispatchOrderToAgent(ord.id)}
-                            className="px-3 py-1.5 rounded-lg bg-[var(--ink)] text-white font-semibold hover:bg-[var(--rose)]"
+                            onClick={() => showToast(`Printed Packing Slip & BIS HUID Tag for ${ord.id}`)}
+                            className="px-3 py-1.5 rounded-lg border border-[var(--line)] font-semibold hover:border-[var(--ink)]"
                           >
-                            Dispatch to Agent
+                            Slip
                           </button>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -583,11 +728,16 @@ function VendorDashboardContent() {
         {/* TAB: PAYOUTS */}
         {activeTab === 'payouts' && (
           <div className="bg-white rounded-2xl border border-[var(--line)] p-6 space-y-5">
+            {isStaff && (
+              <div className="p-3 rounded-xl bg-[var(--paper)] border border-[var(--line)] text-xs text-[var(--muted)]">
+                Signed in as <strong className="text-[var(--ink)]">Vendor Staff</strong> — viewing read-only settlement statement.
+              </div>
+            )}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[var(--line)]">
               <div>
                 <h3 className="font-serif text-xl font-bold text-[var(--ink)]">Settlement Statement</h3>
                 <p className="text-xs text-[var(--muted)]">
-                  Platform commission ({priceRules.vendorCommissionPercent}%) applies strictly to making charges — zero cut on pure gold metal value.
+                  Platform commission ({priceRules.vendorCommissionPercent}%) applies strictly to making charges — zero cut on pure bullion value.
                 </p>
               </div>
               <button
@@ -608,21 +758,27 @@ function VendorDashboardContent() {
                     <th className="p-3.5">Customer</th>
                     <th className="p-3.5 text-right">Gross Value</th>
                     <th className="p-3.5 text-right">Commission</th>
+                    <th className="p-3.5 text-right">Refund Deduction</th>
                     <th className="p-3.5 text-right">Net Seller Payout</th>
+                    <th className="p-3.5">Settlement Status</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--line)] tabular-nums">
                   {vendorOrders.map((ord) => {
-                    const estMaking = ord.totalAmount * 0.11;
-                    const commission = Math.round(estMaking * (priceRules.vendorCommissionPercent / 100));
-                    const netPayout = ord.totalAmount - commission;
+                    const netPayout = ord.totalAmount - ord.commissionAmount - ord.refundAmount;
                     return (
                       <tr key={ord.id}>
                         <td className="p-3.5 font-mono font-bold">{ord.id}</td>
                         <td className="p-3.5">{ord.customer}</td>
                         <td className="p-3.5 text-right">{formatINR(ord.totalAmount)}</td>
-                        <td className="p-3.5 text-right text-[var(--muted)]">-{formatINR(commission)}</td>
-                        <td className="p-3.5 text-right font-bold text-[var(--ok)]">{formatINR(netPayout)}</td>
+                        <td className="p-3.5 text-right text-[var(--muted)]">-{formatINR(ord.commissionAmount)}</td>
+                        <td className="p-3.5 text-right text-[var(--muted)]">
+                          {ord.refundAmount > 0 ? `-${formatINR(ord.refundAmount, true)}` : '—'}
+                        </td>
+                        <td className="p-3.5 text-right font-bold text-[var(--ok)]">{formatINR(netPayout, true)}</td>
+                        <td className="p-3.5 capitalize font-semibold text-[var(--gold-deep)]">
+                          {ord.settlementStatus}
+                        </td>
                       </tr>
                     );
                   })}
@@ -641,7 +797,9 @@ function VendorDashboardContent() {
               </h3>
               <span className="text-xs font-semibold text-[var(--ok)] flex items-center gap-1">
                 <CheckCircle2 className="w-4 h-4" />
-                {vendorRecord?.status === 'approved' ? 'Approved Active Seller' : 'Pending Operations Review'}
+                {vendorRecord?.status === 'approved'
+                  ? 'Approved Active Seller'
+                  : `Status: ${vendorRecord?.status.replace('_', ' ')}`}
               </span>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
@@ -658,18 +816,29 @@ function VendorDashboardContent() {
                 <strong className="text-sm font-mono text-[var(--ink)]">{vendorRecord?.pan} · RTGS Active</strong>
               </div>
             </div>
+            {vendorRecord?.reviewNote && (
+              <div className="p-3.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] text-xs">
+                <strong className="text-[var(--ink)]">Compliance Note:</strong>{' '}
+                <span className="text-[var(--muted)]">{vendorRecord.reviewNote}</span>
+              </div>
+            )}
           </div>
         )}
       </div>
 
-      {/* Add Gold Design Modal */}
+      {/* 6-Step Guided Design Upload Modal */}
       {showAddModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-          <div className="bg-white rounded-2xl max-w-lg w-full border border-[var(--line)] shadow-2xl overflow-hidden">
+          <div className="bg-white rounded-2xl max-w-xl w-full border border-[var(--line)] shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
             <div className="flex items-center justify-between p-5 border-b border-[var(--line)] bg-[var(--blush)]">
-              <h3 className="font-serif text-xl font-bold text-[var(--ink)]">
-                Publish New Gold Design
-              </h3>
+              <div>
+                <span className="text-[11px] font-semibold text-[var(--rose)] block">
+                  Step {uploadStep} of 6 · {UPLOAD_STEPS[uploadStep - 1]}
+                </span>
+                <h3 className="font-serif text-xl font-bold text-[var(--ink)]">
+                  Guided Product Upload
+                </h3>
+              </div>
               <button
                 type="button"
                 onClick={() => setShowAddModal(false)}
@@ -680,139 +849,328 @@ function VendorDashboardContent() {
               </button>
             </div>
 
-            <form onSubmit={handleAddProduct} className="p-6 space-y-4 text-xs">
-              <div className="space-y-1">
-                <label className="font-semibold text-[var(--ink)] block">Jewellery Title</label>
-                <input
-                  type="text"
-                  value={newTitle}
-                  onChange={(e) => setNewTitle(e.target.value)}
-                  placeholder="e.g. Royal Lotus Filigree 18K Pendant"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper)]"
-                  required
-                />
-              </div>
-
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                <div className="space-y-1">
-                  <label className="font-semibold text-[var(--ink)] block">Category</label>
-                  <select
-                    value={newCategorySlug}
-                    onChange={(e) => setNewCategorySlug(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-[var(--line)] bg-[var(--paper)]"
+            {/* Stepper Progress Strip */}
+            <div className="px-6 pt-4 grid grid-cols-6 gap-1.5">
+              {UPLOAD_STEPS.map((label, idx) => {
+                const stepNum = idx + 1;
+                const active = stepNum === uploadStep;
+                const done = stepNum < uploadStep;
+                return (
+                  <button
+                    key={label}
+                    type="button"
+                    onClick={() => setUploadStep(stepNum)}
+                    className="text-left space-y-1 group"
                   >
-                    {Object.entries(categoryLabels).map(([slug, label]) => (
-                      <option key={slug} value={slug}>{label}</option>
-                    ))}
-                  </select>
-                </div>
+                    <div
+                      className={`h-1.5 rounded-full transition-colors ${
+                        active
+                          ? 'bg-[var(--rose)]'
+                          : done
+                          ? 'bg-[var(--ok)]'
+                          : 'bg-[var(--line)]'
+                      }`}
+                    />
+                    <span className="text-[10px] font-medium text-[var(--muted)] truncate block">
+                      {stepNum}. {label.split(' ')[0]}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
 
-                <div className="space-y-1">
-                  <label className="font-semibold text-[var(--ink)] block">Karat</label>
-                  <select
-                    value={newKarat}
-                    onChange={(e) => setNewKarat(e.target.value as Karat)}
-                    className="w-full px-3 py-2 rounded-xl border border-[var(--line)] bg-[var(--paper)]"
-                  >
-                    <option value="22K">22K</option>
-                    <option value="18K">18K</option>
-                    <option value="14K">14K</option>
-                  </select>
-                </div>
+            <div className="p-6 overflow-y-auto space-y-4 text-xs flex-1">
+              {uploadStep === 1 && (
+                <div className="space-y-4">
+                  <div className="space-y-1">
+                    <label className="font-semibold text-[var(--ink)] block">Jewellery / Coin Title *</label>
+                    <input
+                      type="text"
+                      value={newTitle}
+                      onChange={(e) => setNewTitle(e.target.value)}
+                      placeholder="e.g. Royal Lotus Filigree 18K Pendant"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper)]"
+                    />
+                  </div>
 
-                <div className="space-y-1">
-                  <label className="font-semibold text-[var(--ink)] block">Gold Tone</label>
-                  <select
-                    value={newColour}
-                    onChange={(e) => setNewColour(e.target.value as 'yellow' | 'rose' | 'white')}
-                    className="w-full px-3 py-2 rounded-xl border border-[var(--line)] bg-[var(--paper)]"
-                  >
-                    <option value="yellow">Yellow Gold</option>
-                    <option value="rose">Rose Gold</option>
-                    <option value="white">White Gold</option>
-                  </select>
-                </div>
-              </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1">
+                      <label className="font-semibold text-[var(--ink)] block">Category</label>
+                      <select
+                        value={newCategorySlug}
+                        onChange={(e) => {
+                          const slug = e.target.value;
+                          setNewCategorySlug(slug);
+                          if (slug === 'silver') setNewMetalType('silver');
+                        }}
+                        className="w-full px-3 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper)]"
+                      >
+                        {Object.entries(CATEGORY_LABELS).map(([slug, label]) => (
+                          <option key={slug} value={slug}>
+                            {label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="space-y-1">
+                      <label className="font-semibold text-[var(--ink)] block">Precious Metal</label>
+                      <select
+                        value={newMetalType}
+                        onChange={(e) => setNewMetalType(e.target.value as MetalType)}
+                        className="w-full px-3 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper)]"
+                      >
+                        <option value="gold">Gold (24K / 22K / 18K / 14K)</option>
+                        <option value="silver">Silver (999 Fine / 925 Sterling)</option>
+                      </select>
+                    </div>
+                  </div>
 
-              <div className="grid grid-cols-3 gap-3">
-                <div className="space-y-1">
-                  <label className="font-semibold text-[var(--ink)] block">Weight (g)</label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="0.2"
-                    value={newWeight}
-                    onChange={(e) => setNewWeight(parseFloat(e.target.value) || 0.5)}
-                    className="w-full px-3 py-2 rounded-xl border border-[var(--line)] bg-[var(--paper)] tabular-nums"
-                    required
-                  />
+                  <div className="space-y-1">
+                    <label className="font-semibold text-[var(--ink)] block">Craftsmanship Description</label>
+                    <textarea
+                      rows={3}
+                      value={newDesc}
+                      onChange={(e) => setNewDesc(e.target.value)}
+                      placeholder="Describe hallmark certification, finish, occasion suitability..."
+                      className="w-full px-3.5 py-2 rounded-xl border border-[var(--line)] bg-[var(--paper)]"
+                    />
+                  </div>
                 </div>
-                <div className="space-y-1">
-                  <label className="font-semibold text-[var(--ink)] block">
-                    Making % ({priceRules.minMakingPercent}–{priceRules.maxMakingPercent}%)
-                  </label>
-                  <input
-                    type="number"
-                    step="0.5"
-                    min={priceRules.minMakingPercent}
-                    max={priceRules.maxMakingPercent}
-                    value={newMakingPct}
-                    onChange={(e) => setNewMakingPct(parseFloat(e.target.value) || 13)}
-                    className="w-full px-3 py-2 rounded-xl border border-[var(--line)] bg-[var(--paper)] tabular-nums"
-                    required
-                  />
+              )}
+
+              {uploadStep === 2 && (
+                <div className="space-y-4">
+                  <div className="grid grid-cols-2 gap-3">
+                    {newMetalType === 'gold' ? (
+                      <div className="space-y-1">
+                        <label className="font-semibold text-[var(--ink)] block">Gold Purity (Karat)</label>
+                        <select
+                          value={newKarat}
+                          onChange={(e) => setNewKarat(e.target.value as Karat)}
+                          className="w-full px-3 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper)]"
+                        >
+                          <option value="24K">24K (999 Bullion / Coins)</option>
+                          <option value="22K">22K (916 Hallmark)</option>
+                          <option value="18K">18K (750 Fine Daily)</option>
+                          <option value="14K">14K (585 Everyday)</option>
+                        </select>
+                      </div>
+                    ) : (
+                      <div className="space-y-1">
+                        <label className="font-semibold text-[var(--ink)] block">Silver Purity</label>
+                        <select
+                          value={newSilverPurity}
+                          onChange={(e) => setNewSilverPurity(e.target.value as SilverPurity)}
+                          className="w-full px-3 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper)]"
+                        >
+                          <option value="999">999 Fine Silver</option>
+                          <option value="925">925 Sterling Silver</option>
+                        </select>
+                      </div>
+                    )}
+
+                    <div className="space-y-1">
+                      <label className="font-semibold text-[var(--ink)] block">Metal Tone</label>
+                      <select
+                        value={newColour}
+                        onChange={(e) => setNewColour(e.target.value as 'yellow' | 'rose' | 'white')}
+                        className="w-full px-3 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper)]"
+                      >
+                        <option value="yellow">Yellow</option>
+                        <option value="rose">Rose</option>
+                        <option value="white">White / Rhodium</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1">
+                      <label className="font-semibold text-[var(--ink)] block">Net Metal Weight (g)</label>
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0.2"
+                        value={newWeight}
+                        onChange={(e) => setNewWeight(parseFloat(e.target.value) || 0.5)}
+                        className="w-full px-3 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] font-bold tabular-nums"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="font-semibold text-[var(--ink)] block">Default Size / Spec</label>
+                      <input
+                        type="text"
+                        value={newSizeLabel}
+                        onChange={(e) => setNewSizeLabel(e.target.value)}
+                        placeholder="e.g. 14 (Indian) or 18 in"
+                        className="w-full px-3 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper)]"
+                      />
+                    </div>
+                  </div>
                 </div>
-                <div className="space-y-1">
-                  <label className="font-semibold text-[var(--ink)] block">Stock Qty</label>
-                  <input
-                    type="number"
-                    min="1"
-                    value={newStock}
-                    onChange={(e) => setNewStock(parseInt(e.target.value, 10) || 1)}
-                    className="w-full px-3 py-2 rounded-xl border border-[var(--line)] bg-[var(--paper)] tabular-nums"
-                    required
-                  />
+              )}
+
+              {uploadStep === 3 && (
+                <div className="space-y-4">
+                  <div className="grid grid-cols-3 gap-3">
+                    <div className="space-y-1">
+                      <label className="font-semibold text-[var(--ink)] block">
+                        Making % ({newMetalType === 'gold' ? `${priceRules.minMakingPercent}–${priceRules.maxMakingPercent}%` : '5–25%'})
+                      </label>
+                      <input
+                        type="number"
+                        step="0.5"
+                        min={newMetalType === 'gold' ? priceRules.minMakingPercent : 5}
+                        max={newMetalType === 'gold' ? priceRules.maxMakingPercent : 25}
+                        value={newMakingPct}
+                        onChange={(e) => setNewMakingPct(parseFloat(e.target.value) || 13)}
+                        className="w-full px-3 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] font-bold tabular-nums"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="font-semibold text-[var(--ink)] block">Wastage (%)</label>
+                      <input
+                        type="number"
+                        step="0.5"
+                        min="0"
+                        max="10"
+                        value={newWastagePct}
+                        onChange={(e) => setNewWastagePct(parseFloat(e.target.value) || 0)}
+                        className="w-full px-3 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] tabular-nums"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="font-semibold text-[var(--ink)] block">Stone Value (₹)</label>
+                      <input
+                        type="number"
+                        step="100"
+                        min="0"
+                        value={newStoneCharge}
+                        onChange={(e) => setNewStoneCharge(parseInt(e.target.value, 10) || 0)}
+                        className="w-full px-3 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] tabular-nums"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="p-4 rounded-xl bg-[var(--paper)] border border-[var(--line)] flex items-center justify-between">
+                    <span className="text-[var(--muted)]">Calculated Live Storefront Price</span>
+                    <strong className="text-lg font-bold text-[var(--rose)] tabular-nums">
+                      {formatINR(liveStepPreview)}
+                    </strong>
+                  </div>
                 </div>
-              </div>
+              )}
 
-              <div className="space-y-1">
-                <label className="font-semibold text-[var(--ink)] block">BIS Laser HUID Code</label>
-                <input
-                  type="text"
-                  value={newHuid}
-                  onChange={(e) => setNewHuid(e.target.value)}
-                  className="w-full px-3.5 py-2 rounded-xl border border-[var(--line)] bg-[var(--paper)] font-mono"
-                  required
-                />
-              </div>
+              {uploadStep === 4 && (
+                <div className="space-y-4">
+                  <div className="space-y-1">
+                    <label className="font-semibold text-[var(--ink)] block">BIS Laser HUID Code *</label>
+                    <input
+                      type="text"
+                      value={newHuid}
+                      onChange={(e) => setNewHuid(e.target.value)}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] font-mono"
+                    />
+                  </div>
+                  <div className="p-4 rounded-xl bg-[var(--paper)] border border-[var(--line)] space-y-1">
+                    <span className="font-semibold text-[var(--ink)] block">Studio Photography</span>
+                    <p className="text-[var(--muted)]">
+                      Category-matched high-resolution studio asset is automatically attached for {CATEGORY_LABELS[newCategorySlug]}.
+                    </p>
+                  </div>
+                </div>
+              )}
 
-              <div className="space-y-1">
-                <label className="font-semibold text-[var(--ink)] block">Description</label>
-                <textarea
-                  rows={2}
-                  value={newDesc}
-                  onChange={(e) => setNewDesc(e.target.value)}
-                  placeholder="Craftsmanship details, finish, clasp type..."
-                  className="w-full px-3.5 py-2 rounded-xl border border-[var(--line)] bg-[var(--paper)]"
-                />
-              </div>
+              {uploadStep === 5 && (
+                <div className="space-y-4">
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1">
+                      <label className="font-semibold text-[var(--ink)] block">Initial Ready Stock (Units)</label>
+                      <input
+                        type="number"
+                        min="1"
+                        value={newStock}
+                        onChange={(e) => setNewStock(parseInt(e.target.value, 10) || 1)}
+                        className="w-full px-3 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] font-bold tabular-nums"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="font-semibold text-[var(--ink)] block">Dispatch SLA</label>
+                      <div className="px-3 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] font-medium text-[var(--ink)]">
+                        Insured Transit · 48 Hours
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
 
-              <div className="flex justify-end gap-2 pt-2">
+              {uploadStep === 6 && (
+                <div className="space-y-3 p-4 rounded-xl bg-[var(--paper)] border border-[var(--line)]">
+                  <div className="flex justify-between">
+                    <span className="text-[var(--muted)]">Title</span>
+                    <strong className="text-[var(--ink)]">{newTitle || 'Untitled Design'}</strong>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-[var(--muted)]">Category &amp; Purity</span>
+                    <strong className="text-[var(--ink)]">
+                      {CATEGORY_LABELS[newCategorySlug]} ·{' '}
+                      {newMetalType === 'silver' ? `${newSilverPurity} Silver` : `${newKarat} ${newColour} gold`}
+                    </strong>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-[var(--muted)]">Net Weight &amp; HUID</span>
+                    <strong className="font-mono text-[var(--ink)]">
+                      {newWeight}g · {newHuid}
+                    </strong>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-[var(--muted)]">Stock Quantity</span>
+                    <strong className="tabular-nums text-[var(--ink)]">{newStock} units</strong>
+                  </div>
+                  <div className="flex justify-between pt-2 border-t border-[var(--line)]">
+                    <span className="font-semibold text-[var(--ink)]">Live Storefront Price</span>
+                    <strong className="text-base font-bold text-[var(--rose)] tabular-nums">
+                      {formatINR(liveStepPreview)}
+                    </strong>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="flex items-center justify-between gap-2 p-5 border-t border-[var(--line)] bg-[var(--paper)] text-xs">
+              <button
+                type="button"
+                onClick={() => (uploadStep > 1 ? setUploadStep(uploadStep - 1) : setShowAddModal(false))}
+                className="px-4 py-2 rounded-xl border border-[var(--line)] bg-white font-semibold flex items-center gap-1.5"
+              >
+                {uploadStep > 1 && <ArrowLeft className="w-3.5 h-3.5" />}
+                <span>{uploadStep > 1 ? 'Previous' : 'Cancel'}</span>
+              </button>
+
+              {uploadStep < 6 ? (
                 <button
                   type="button"
-                  onClick={() => setShowAddModal(false)}
-                  className="px-4 py-2 rounded-xl border border-[var(--line)] font-semibold"
+                  onClick={() => {
+                    if (uploadStep === 1 && !newTitle.trim()) {
+                      showToast('Please enter a design title first.');
+                      return;
+                    }
+                    setUploadStep(uploadStep + 1);
+                  }}
+                  className="px-5 py-2 rounded-xl bg-[var(--ink)] text-white font-semibold hover:bg-[var(--rose)] transition-colors flex items-center gap-1.5"
                 >
-                  Cancel
+                  <span>Next Step</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
                 </button>
+              ) : (
                 <button
-                  type="submit"
-                  className="px-5 py-2 rounded-xl bg-[var(--ink)] text-white font-semibold hover:bg-[var(--rose)] transition-colors"
+                  type="button"
+                  onClick={handlePublishProduct}
+                  className="px-5 py-2 rounded-xl bg-[var(--rose)] text-white font-semibold hover:opacity-90 transition-opacity"
                 >
                   Publish to Live Storefront
                 </button>
-              </div>
-            </form>
+              )}
+            </div>
           </div>
         </div>
       )}
@@ -872,9 +1230,9 @@ function VendorDashboardContent() {
 export default function VendorPortalPage() {
   return (
     <PortalGuard
-      allowedRoles={['vendor', 'admin', 'super_admin']}
-      portalTitle="Seller & Artisan Dashboard"
-      portalDescription="Sign in with your verified jeweller account to manage live gold listings, reply to buyer RFQs, dispatch orders, and download payouts."
+      allowedRoles={['vendor', 'vendor_staff', 'admin', 'super_admin']}
+      portalTitle="Suwarna Setu Seller Workspace"
+      portalDescription="Sign in with your verified jeweller or vendor staff account to manage live gold & silver listings, reply to buyer RFQs, dispatch orders, and track payouts."
       quickDemoRole="vendor"
       quickDemoLabel="Sign In as Verified Seller (Zaveri & Sons)"
     >

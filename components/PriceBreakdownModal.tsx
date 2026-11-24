@@ -9,6 +9,8 @@ interface PriceBreakdownModalProps {
   onClose: () => void;
   productTitle: string;
   breakdown: PriceBreakdown;
+  metalType?: 'gold' | 'silver';
+  silverPurity?: '999' | '925';
 }
 
 export function PriceBreakdownModal({
@@ -16,8 +18,14 @@ export function PriceBreakdownModal({
   onClose,
   productTitle,
   breakdown,
+  metalType = 'gold',
+  silverPurity,
 }: PriceBreakdownModalProps) {
   if (!isOpen) return null;
+
+  const isSilver = metalType === 'silver';
+  const purityLabel = isSilver ? `${silverPurity || '999'} Silver` : `${breakdown.karat} Gold`;
+  const metalLabel = isSilver ? 'Silver' : 'Gold';
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
@@ -47,7 +55,7 @@ export function PriceBreakdownModal({
           <div className="grid grid-cols-3 gap-3 p-3.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] text-center text-xs">
             <div>
               <span className="text-[11px] text-[var(--muted)] block">Purity</span>
-              <strong className="text-[var(--gold-deep)] font-bold text-sm">{breakdown.karat} Gold</strong>
+              <strong className="text-[var(--gold-deep)] font-bold text-sm">{purityLabel}</strong>
             </div>
             <div>
               <span className="text-[11px] text-[var(--muted)] block">Net Weight</span>
@@ -55,16 +63,16 @@ export function PriceBreakdownModal({
             </div>
             <div>
               <span className="text-[11px] text-[var(--muted)] block">Live Rate</span>
-              <strong className="text-[var(--ink)] font-bold text-sm tabular-nums">{formatINR(breakdown.ratePerGram)}/g</strong>
+              <strong className="text-[var(--ink)] font-bold text-sm tabular-nums">{formatINR(breakdown.ratePerGram, isSilver)}/g</strong>
             </div>
           </div>
 
           <div className="space-y-2.5 text-xs">
             <div className="flex items-center justify-between py-2 border-b border-[var(--line)]">
               <div>
-                <span className="font-semibold text-[var(--ink)]">1. Gold Metal Value</span>
+                <span className="font-semibold text-[var(--ink)]">1. {metalLabel} Metal Value</span>
                 <span className="text-[11px] text-[var(--muted)] block tabular-nums">
-                  {formatINR(breakdown.ratePerGram)} × {breakdown.netWeightGrams}g
+                  {formatINR(breakdown.ratePerGram, isSilver)} × {breakdown.netWeightGrams}g
                 </span>
               </div>
               <span className="font-semibold text-[var(--ink)] tabular-nums">{formatINR(breakdown.goldValue, true)}</span>
@@ -82,7 +90,7 @@ export function PriceBreakdownModal({
 
             <div className="flex items-center justify-between py-2 border-b border-[var(--line)]">
               <div>
-                <span className="font-semibold text-[var(--ink)]">3. GST on Gold</span>
+                <span className="font-semibold text-[var(--ink)]">3. GST on {metalLabel}</span>
                 <span className="text-[11px] text-[var(--muted)] block">Statutory bullion rate</span>
               </div>
               <span className="font-semibold text-[var(--ink)] tabular-nums">{formatINR(breakdown.gstOnGold, true)}</span>

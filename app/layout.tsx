@@ -27,9 +27,9 @@ const jetbrains = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'GoldMart | Fine Gold Jewellery & Verified Artisan Marketplace',
+  title: 'Suwarna Setu | Fine Gold, Silver & Verified Jewellery Marketplace',
   description:
-    'Shop BIS hallmarked 18K & 14K gold jewellery priced dynamically at live Indian bullion rates, with direct verified sellers and transparent price breakups.',
+    'One Marketplace. Multiple Jewellery Businesses. One Trusted Experience. Shop BIS hallmarked gold, silver, and coins priced dynamically at live Indian bullion rates.',
 };
 
 export default function RootLayout({

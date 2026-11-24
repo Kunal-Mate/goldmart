@@ -7,7 +7,7 @@ import { useMarketplace } from '../lib/context/marketplace-context';
 import { formatINR } from '../lib/pricing';
 
 export function DemoBanner() {
-  const { goldRates } = useMarketplace();
+  const { goldRates, silverRates, rateUpdatedAt } = useMarketplace();
   const [dismissed, setDismissed] = useState(false);
 
   if (dismissed) return null;
@@ -21,15 +21,20 @@ export function DemoBanner() {
       <div className="w-6" aria-hidden="true" />
       <div className="flex items-center gap-3 truncate">
         <span className="truncate">
-          BIS Hallmarked Fine Gold · 18K Live Rate{' '}
+          Suwarna Setu Live Rates · 22K{' '}
+          <strong className="text-[var(--gold)] tabular-nums">{formatINR(goldRates['22K'])}/g</strong>
+          {' · '}18K{' '}
           <strong className="text-[var(--gold)] tabular-nums">{formatINR(goldRates['18K'])}/g</strong>
+          {' · '}Silver 999{' '}
+          <strong className="text-[var(--rose-soft)] tabular-nums">{formatINR(silverRates['999'], true)}/g</strong>
+          <span className="hidden md:inline text-white/50"> · Updated {rateUpdatedAt}</span>
         </span>
         <span className="hidden sm:inline text-white/30">|</span>
         <Link
           href="/gold-rate"
           className="hidden sm:inline whitespace-nowrap underline underline-offset-2 text-[var(--rose-soft)] hover:text-white transition-colors"
         >
-          View Rate Card
+          Rate Calculator
         </Link>
       </div>
       <button

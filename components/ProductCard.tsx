@@ -124,7 +124,9 @@ export function ProductCard({ product }: { product: CatalogProduct }) {
       <div className="p-4 flex flex-col flex-1 justify-between gap-3">
         <div className="space-y-1">
           <div className="text-[11px] text-[var(--muted)] truncate">
-            {product.karat} {product.colour} gold · {product.netWeightG}g · {product.vendorCity}
+            {product.metalType === 'silver'
+              ? `${product.silverPurity || '999'} Fine Silver · ${product.netWeightG}g · ${product.vendorCity}`
+              : `${product.karat} ${product.colour} gold · ${product.netWeightG}g · ${product.vendorCity}`}
           </div>
 
           <Link href={`/p/${product.slug}`} className="block">
@@ -176,6 +178,8 @@ export function ProductCard({ product }: { product: CatalogProduct }) {
         onClose={() => setIsModalOpen(false)}
         productTitle={product.title}
         breakdown={priceBreakdown}
+        metalType={product.metalType}
+        silverPurity={product.silverPurity}
       />
     </article>
   );

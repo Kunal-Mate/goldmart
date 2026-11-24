@@ -21,6 +21,8 @@ import { ProductCard } from '../components/ProductCard';
 export default function HomePage() {
   const {
     goldRates,
+    silverRates,
+    rateUpdatedAt,
     products,
     vendorsList,
     computeProductPrice,
@@ -28,7 +30,7 @@ export default function HomePage() {
     currentUser,
   } = useMarketplace();
 
-  const [collectionTab, setCollectionTab] = useState<'bestsellers' | 'deals' | 'under15k'>('bestsellers');
+  const [collectionTab, setCollectionTab] = useState<'bestsellers' | 'silver-coins' | 'deals' | 'under15k'>('bestsellers');
   const [rfqOpen, setRfqOpen] = useState(false);
 
   // IndiaMART-style Custom Quote / RFQ Form state
@@ -46,6 +48,11 @@ export default function HomePage() {
   const activeProducts = useMemo(() => products.filter((p) => p.status !== 'paused'), [products]);
 
   const displayedProducts = useMemo(() => {
+    if (collectionTab === 'silver-coins') {
+      return activeProducts
+        .filter((p) => p.metalType === 'silver' || p.categorySlug === 'coins' || p.categorySlug === 'silver')
+        .slice(0, 8);
+    }
     if (collectionTab === 'deals') {
       return activeProducts.filter((p) => p.isDealOfDay).slice(0, 8);
     }
@@ -69,6 +76,7 @@ export default function HomePage() {
     setRfqVendorId(vendorId);
     setRfqName(currentUser?.fullName || '');
     setRfqPhone(currentUser?.phone || '');
+    setRfqCity(currentUser?.city || 'Mumbai');
     setRfqOpen(true);
   };
 
@@ -102,18 +110,18 @@ export default function HomePage() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-stretch">
             <div className="lg:col-span-6 flex flex-col justify-center space-y-6">
               <div className="text-xs font-semibold text-[var(--rose)] tracking-wide">
-                BIS Hallmarked Fine Gold · Direct From Certified Jewellers
+                One Marketplace · Multiple Jewellery Businesses · One Trusted Experience
               </div>
 
               <h1
                 className="font-serif text-4xl sm:text-5xl lg:text-6xl font-bold text-[var(--ink)] leading-[1.08] max-w-xl"
                 style={{ textWrap: 'balance' }}
               >
-                Everyday Fine Gold, Priced Live to the Gram.
+                Suwarna Setu: Gold &amp; Silver, Priced Live to the Gram.
               </h1>
 
               <p className="text-sm sm:text-base text-[var(--muted)] max-w-lg leading-relaxed">
-                Shop lightweight 18K and 14K designs from verified Indian jewellers with live bullion pricing, transparent statutory GST breakups, and direct custom quotes.
+                Shop BIS hallmarked gold, 925 silver, and minted coins directly from verified regional jewellers with transparent GST breakups and B2B/B2C custom quotes.
               </p>
 
               {/* Single Dominant Action + Secondary Action */}
@@ -185,9 +193,9 @@ export default function HomePage() {
             </div>
           </div>
 
-          {/* 4-Column Live Bullion Strip Below Hero */}
+          {/* 4-Column Live Gold & Silver Bullion Strip Below Hero */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mt-8">
-            {(['18K', '22K', '24K', '14K'] as Karat[]).map((k) => (
+            {(['22K', '18K', '24K'] as Karat[]).map((k) => (
               <Link
                 key={k}
                 href="/gold-rate"
@@ -200,15 +208,31 @@ export default function HomePage() {
                   <span className="text-lg font-bold text-[var(--ink)] tabular-nums">
                     {formatINR(goldRates[k])}/g
                   </span>
+                  <span className="text-[10px] text-[var(--muted)] block">{rateUpdatedAt}</span>
                 </div>
                 <TrendingUp className="w-4 h-4 text-[var(--gold)] shrink-0" />
               </Link>
             ))}
+            <Link
+              href="/gold-rate"
+              className="bg-white rounded-xl border border-[var(--line)] p-4 flex items-center justify-between hover:border-[var(--rose)] transition-colors"
+            >
+              <div>
+                <span className="text-xs font-medium text-[var(--muted)] block">
+                  999 Fine Silver Today
+                </span>
+                <span className="text-lg font-bold text-[var(--ink)] tabular-nums">
+                  {formatINR(silverRates['999'], true)}/g
+                </span>
+                <span className="text-[10px] text-[var(--muted)] block">925: {formatINR(silverRates['925'], true)}/g</span>
+              </div>
+              <TrendingUp className="w-4 h-4 text-[var(--rose)] shrink-0" />
+            </Link>
           </div>
         </div>
       </section>
 
-      {/* 2. Shop by Category (GIVA-style Visual Tiles) */}
+      {/* 2. Shop by Category (Visual Tiles incl. Silver & Coins) */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
         <div className="flex items-end justify-between gap-4">
           <div>
@@ -216,7 +240,7 @@ export default function HomePage() {
               Shop by Category
             </h2>
             <p className="text-xs text-[var(--muted)] mt-1">
-              Lightweight solid gold pieces from 0.8g to 5.6g crafted for daily elegance.
+              BIS hallmarked gold, 925 sterling silver, and investment coins from verified sellers.
             </p>
           </div>
           <Link
@@ -228,29 +252,37 @@ export default function HomePage() {
           </Link>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-4">
-          {MOCK_CATEGORIES.map((cat) => (
-            <Link
-              key={cat.id}
-              href={`/c/${cat.slug}`}
-              className="group flex flex-col items-center p-3 rounded-xl bg-white border border-[var(--line)] hover:border-[var(--rose)] transition-colors text-center"
-            >
-              <div className="w-20 h-20 rounded-full overflow-hidden mb-3 border border-[var(--line)] bg-[var(--blush)]">
-                <img
-                  src={cat.image}
-                  alt={cat.name}
-                  referrerPolicy="no-referrer"
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                />
-              </div>
-              <span className="text-xs font-semibold text-[var(--ink)] group-hover:text-[var(--rose)] transition-colors">
-                {cat.name}
-              </span>
-              <span className="text-[11px] text-[var(--muted)] mt-0.5">
-                {cat.count} designs
-              </span>
-            </Link>
-          ))}
+        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-4">
+          {MOCK_CATEGORIES.map((cat) => {
+            const liveCount = activeProducts.filter(
+              (p) =>
+                p.categorySlug === cat.slug ||
+                (cat.slug === 'silver' && p.metalType === 'silver')
+            ).length;
+            const displayCount = liveCount > 0 ? liveCount : cat.count;
+            return (
+              <Link
+                key={cat.id}
+                href={`/c/${cat.slug}`}
+                className="group flex flex-col items-center p-3 rounded-xl bg-white border border-[var(--line)] hover:border-[var(--rose)] transition-colors text-center"
+              >
+                <div className="w-16 h-16 rounded-full overflow-hidden mb-3 border border-[var(--line)] bg-[var(--blush)]">
+                  <img
+                    src={cat.image}
+                    alt={cat.name}
+                    referrerPolicy="no-referrer"
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                  />
+                </div>
+                <span className="text-xs font-semibold text-[var(--ink)] group-hover:text-[var(--rose)] transition-colors">
+                  {cat.name}
+                </span>
+                <span className="text-[11px] text-[var(--muted)] mt-0.5 tabular-nums">
+                  {displayCount} designs
+                </span>
+              </Link>
+            );
+          })}
         </div>
       </section>
 
@@ -266,11 +298,11 @@ export default function HomePage() {
             </p>
           </div>
 
-          <div className="inline-flex items-center gap-1 p-1 bg-[var(--blush)] rounded-xl border border-[var(--line)] self-start sm:self-auto">
+          <div className="inline-flex items-center gap-1 p-1 bg-[var(--blush)] rounded-xl border border-[var(--line)] self-start sm:self-auto overflow-x-auto max-w-full">
             <button
               type="button"
               onClick={() => setCollectionTab('bestsellers')}
-              className={`px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap ${
+              className={`px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 ${
                 collectionTab === 'bestsellers'
                   ? 'bg-white text-[var(--ink)] shadow-xs'
                   : 'text-[var(--muted)] hover:text-[var(--ink)]'
@@ -280,8 +312,19 @@ export default function HomePage() {
             </button>
             <button
               type="button"
+              onClick={() => setCollectionTab('silver-coins')}
+              className={`px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 ${
+                collectionTab === 'silver-coins'
+                  ? 'bg-white text-[var(--ink)] shadow-xs'
+                  : 'text-[var(--muted)] hover:text-[var(--ink)]'
+              }`}
+            >
+              Silver &amp; Coins
+            </button>
+            <button
+              type="button"
               onClick={() => setCollectionTab('deals')}
-              className={`px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap ${
+              className={`px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 ${
                 collectionTab === 'deals'
                   ? 'bg-white text-[var(--ink)] shadow-xs'
                   : 'text-[var(--muted)] hover:text-[var(--ink)]'
@@ -292,7 +335,7 @@ export default function HomePage() {
             <button
               type="button"
               onClick={() => setCollectionTab('under15k')}
-              className={`px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap ${
+              className={`px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 ${
                 collectionTab === 'under15k'
                   ? 'bg-white text-[var(--ink)] shadow-xs'
                   : 'text-[var(--muted)] hover:text-[var(--ink)]'
@@ -435,7 +478,7 @@ export default function HomePage() {
                 />
               </div>
 
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <div className="space-y-1">
                   <label className="font-semibold text-[var(--ink)] block">Karat</label>
                   <select
@@ -443,6 +486,7 @@ export default function HomePage() {
                     onChange={(e) => setRfqKarat(e.target.value as Karat)}
                     className="w-full px-3 py-2 rounded-xl border border-[var(--line)] bg-[var(--paper)]"
                   >
+                    <option value="24K">24K</option>
                     <option value="22K">22K</option>
                     <option value="18K">18K</option>
                     <option value="14K">14K</option>
@@ -461,7 +505,18 @@ export default function HomePage() {
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="font-semibold text-[var(--ink)] block">Target Budget (₹)</label>
+                  <label className="font-semibold text-[var(--ink)] block">Qty (B2B/B2C)</label>
+                  <input
+                    type="number"
+                    min="1"
+                    value={rfqQty}
+                    onChange={(e) => setRfqQty(parseInt(e.target.value, 10) || 1)}
+                    className="w-full px-3 py-2 rounded-xl border border-[var(--line)] bg-[var(--paper)] tabular-nums"
+                    required
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="font-semibold text-[var(--ink)] block">Budget (₹)</label>
                   <input
                     type="number"
                     value={rfqBudget}

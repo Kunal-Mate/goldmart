@@ -1,27 +1,28 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, Suspense } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import {
   LayoutGrid,
   Plus,
   Share2,
   Trash2,
-  Heart,
   ShoppingBag,
   Calendar,
   Sparkles,
-  MessageSquare,
   Check,
-  Copy,
   ArrowRight,
-  Info,
 } from 'lucide-react';
 import { useMarketplace } from '../../lib/context/marketplace-context';
 import { formatINR } from '../../lib/pricing';
 
-export default function RoomsPage() {
+function RoomsContent() {
+  const searchParams = useSearchParams();
+  const shareToken = searchParams.get('share');
+
   const {
+    currentUser,
     rooms,
     createRoom,
     removeFromRoom,
@@ -29,20 +30,24 @@ export default function RoomsPage() {
     products,
     computeProductPrice,
     addToCart,
+    submitInquiry,
     showToast,
   } = useMarketplace();
 
-  const [activeRoomId, setActiveRoomId] = useState<string>(rooms[0]?.id || '');
+  const [activeRoomId, setActiveRoomId] = useState<string>('');
   const [newRoomName, setNewRoomName] = useState('');
   const [newRoomDesc, setNewRoomDesc] = useState('');
   const [newRoomDate, setNewRoomDate] = useState('');
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [copiedToken, setCopiedToken] = useState(false);
   const [showQuoteModal, setShowQuoteModal] = useState(false);
+  const [rfqPhone, setRfqPhone] = useState(currentUser?.phone || '+91 98765 43210');
+  const [rfqNotes, setRfqNotes] = useState('');
 
-  const activeRoom = rooms.find((r) => r.id === activeRoomId) || rooms[0];
+  const sharedRoom = shareToken ? rooms.find((r) => r.shareToken === shareToken) : undefined;
+  const activeRoom =
+    (activeRoomId ? rooms.find((r) => r.id === activeRoomId) : undefined) || sharedRoom || rooms[0];
 
-  // Resolve products in active room
   const roomProducts = activeRoom
     ? activeRoom.items
         .map((item) => {
@@ -52,7 +57,6 @@ export default function RoomsPage() {
         .filter(Boolean)
     : [];
 
-  // Live sum of room items
   const roomTotalStatutory = roomProducts.reduce((sum, p) => {
     if (!p) return sum;
     const breakdown = computeProductPrice(p);
@@ -82,7 +86,31 @@ export default function RoomsPage() {
     roomProducts.forEach((p) => {
       if (p) addToCart(p);
     });
-    showToast(`Added all ${roomProducts.length} pieces to cart with 15-min price lock!`);
+    showToast(`Added all ${roomProducts.length} pieces to bag with 15-min price lock!`);
+  };
+
+  const handleSubmitRoomRfq = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeRoom || roomProducts.length === 0) return;
+    const first = roomProducts[0];
+    const totalWeight = roomProducts.reduce((s, p) => s + (p?.netWeightG || 0), 0);
+
+    submitInquiry({
+      buyerName: currentUser?.fullName || 'Room Co-Designer',
+      buyerPhone: rfqPhone.trim() || '+91 98765 43210',
+      buyerCity: currentUser?.city || 'Mumbai',
+      productId: first?.id,
+      productTitle: `Room Bundle: ${activeRoom.name} (${roomProducts.length} pieces)`,
+      vendorId: first?.vendorId || 'v-01',
+      vendorName: first?.vendorName || 'Zaveri & Sons Jewellers',
+      karat: first?.karat || '18K',
+      desiredWeightG: Number(totalWeight.toFixed(3)) || 1,
+      quantity: roomProducts.length,
+      budgetINR: Math.round(roomTotalStatutory),
+      notes: rfqNotes.trim() || `Bundle quote for Room "${activeRoom.name}"`,
+    });
+    setShowQuoteModal(false);
+    setRfqNotes('');
   };
 
   return (
@@ -98,11 +126,12 @@ export default function RoomsPage() {
             My Jewellery Rooms
           </h1>
           <p className="text-xs text-[var(--ink)]/65 mt-1 max-w-xl leading-relaxed">
-            Curate private moodboards for your wedding, anniversary, or gifting. Pin gold designs, track live total price updates, and share with family for opinions and voting.
+            Curate private moodboards for your wedding, anniversary, or gifting. Pin designs, track live total price updates, and share with family.
           </p>
         </div>
 
         <button
+          type="button"
           onClick={() => setShowCreateModal(true)}
           className="px-5 py-2.5 rounded-xl bg-[var(--ink)] text-white text-xs font-semibold hover:bg-[var(--gold-deep)] transition flex items-center gap-2 shadow-xs"
         >
@@ -116,17 +145,20 @@ export default function RoomsPage() {
         {rooms.map((room) => (
           <button
             key={room.id}
+            type="button"
             onClick={() => setActiveRoomId(room.id)}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 flex-shrink-0 ${
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 shrink-0 ${
               activeRoom?.id === room.id
                 ? 'bg-[var(--ink)] text-white shadow-sm'
                 : 'bg-white border border-[var(--line)] text-[var(--ink)]/70 hover:text-[var(--ink)] hover:border-[var(--gold)]'
             }`}
           >
             <span>{room.name}</span>
-            <span className={`px-1.5 py-0.2 rounded-full text-[10px] ${
-              activeRoom?.id === room.id ? 'bg-white/20 text-white' : 'bg-[var(--paper)] text-[var(--ink)]/60'
-            }`}>
+            <span
+              className={`px-1.5 py-0.5 rounded-full text-[10px] tabular-nums ${
+                activeRoom?.id === room.id ? 'bg-white/20 text-white' : 'bg-[var(--paper)] text-[var(--ink)]/60'
+              }`}
+            >
               {room.items.length}
             </span>
           </button>
@@ -138,7 +170,7 @@ export default function RoomsPage() {
           {/* Active Room Header & Live Price Strip */}
           <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[var(--line)] shadow-xs flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
             <div className="space-y-2">
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-3">
                 <h2 className="font-serif text-2xl font-bold text-[var(--ink)]">
                   {activeRoom.name}
                 </h2>
@@ -147,6 +179,20 @@ export default function RoomsPage() {
                     <Calendar className="w-3 h-3" />
                     Occasion: {activeRoom.occasionDate}
                   </span>
+                )}
+                {rooms.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const remaining = rooms.filter((r) => r.id !== activeRoom.id);
+                      deleteRoom(activeRoom.id);
+                      if (remaining[0]) setActiveRoomId(remaining[0].id);
+                    }}
+                    className="text-[11px] text-[var(--muted)] hover:text-[var(--bad)] flex items-center gap-1 transition-colors"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Delete Room</span>
+                  </button>
                 )}
               </div>
               <p className="text-xs text-[var(--ink)]/60 max-w-lg">
@@ -160,7 +206,7 @@ export default function RoomsPage() {
                 <span className="text-[10px] uppercase font-bold text-[var(--gold)] block">
                   Today&apos;s Live Room Total
                 </span>
-                <span className="text-2xl font-bold font-serif text-[var(--ink)]">
+                <span className="text-2xl font-bold font-serif text-[var(--ink)] tabular-nums">
                   {formatINR(roomTotalStatutory)}
                 </span>
                 <span className="text-[10px] text-[var(--ink)]/50 block">
@@ -170,25 +216,30 @@ export default function RoomsPage() {
 
               <div className="flex items-center gap-2">
                 <button
+                  type="button"
                   onClick={handleAddAllToCart}
                   disabled={roomProducts.length === 0}
                   className="px-4 py-2.5 rounded-xl bg-[var(--gold-deep)] text-white text-xs font-semibold hover:opacity-90 transition flex items-center gap-1.5 shadow-sm disabled:opacity-40"
                 >
                   <ShoppingBag className="w-3.5 h-3.5" />
-                  <span>Add All to Cart</span>
+                  <span>Add All to Bag</span>
                 </button>
 
                 <button
+                  type="button"
                   onClick={handleCopyShareLink}
                   className="p-2.5 rounded-xl bg-white border border-[var(--line)] text-[var(--ink)] hover:border-[var(--gold)] transition"
                   title="Share Room with Family"
+                  aria-label="Share Room"
                 >
                   {copiedToken ? <Check className="w-4 h-4 text-[var(--ok)]" /> : <Share2 className="w-4 h-4" />}
                 </button>
 
                 <button
+                  type="button"
                   onClick={() => setShowQuoteModal(true)}
-                  className="px-3 py-2.5 rounded-xl bg-white border border-[var(--line)] text-xs font-semibold text-[var(--ink)] hover:border-[var(--gold)] transition"
+                  disabled={roomProducts.length === 0}
+                  className="px-3 py-2.5 rounded-xl bg-white border border-[var(--line)] text-xs font-semibold text-[var(--ink)] hover:border-[var(--gold)] transition disabled:opacity-40"
                 >
                   Custom Quote
                 </button>
@@ -202,6 +253,7 @@ export default function RoomsPage() {
               {roomProducts.map((product) => {
                 if (!product) return null;
                 const price = computeProductPrice(product);
+                const isSilver = product.metalType === 'silver';
                 return (
                   <div
                     key={product.id}
@@ -211,18 +263,19 @@ export default function RoomsPage() {
                       <img
                         src={product.images[0]}
                         alt={product.title}
-                        className="w-24 h-28 rounded-xl object-cover border border-[var(--line)] bg-[var(--paper)] flex-shrink-0"
+                        referrerPolicy="no-referrer"
+                        className="w-24 h-28 rounded-xl object-cover border border-[var(--line)] bg-[var(--paper)] shrink-0"
                       />
                       <div className="space-y-1.5 flex-1">
                         <span className="px-2 py-0.5 rounded-full text-[9px] font-bold uppercase bg-[var(--paper)] text-[var(--gold-deep)] border border-[var(--line)]">
-                          {product.karat} • {product.netWeightG}g
+                          {isSilver ? `${product.silverPurity || '999'} Silver` : product.karat} · {product.netWeightG}g
                         </span>
                         <Link href={`/p/${product.slug}`} className="block">
                           <h4 className="text-xs font-bold text-[var(--ink)] line-clamp-2 hover:text-[var(--gold-deep)] transition">
                             {product.title}
                           </h4>
                         </Link>
-                        <div className="text-sm font-bold font-serif text-[var(--ink)]">
+                        <div className="text-sm font-bold font-serif text-[var(--ink)] tabular-nums">
                           {formatINR(price.totalDisplay)}
                         </div>
                       </div>
@@ -235,11 +288,12 @@ export default function RoomsPage() {
                           &ldquo;{product.itemNote}&rdquo;
                         </span>
                       ) : (
-                        <span className="text-[10px] text-[var(--ink)]/40">No note added</span>
+                        <span className="text-[10px] text-[var(--ink)]/40">Pinned piece</span>
                       )}
 
                       <div className="flex items-center gap-2">
                         <button
+                          type="button"
                           onClick={() => addToCart(product)}
                           className="px-2.5 py-1 rounded-lg bg-[var(--ink)] text-white text-[11px] font-semibold hover:bg-[var(--gold-deep)] transition flex items-center gap-1"
                         >
@@ -248,9 +302,11 @@ export default function RoomsPage() {
                         </button>
 
                         <button
+                          type="button"
                           onClick={() => removeFromRoom(activeRoom.id, product.id)}
                           className="p-1 text-[var(--ink)]/40 hover:text-[var(--bad)] transition"
                           title="Remove from room"
+                          aria-label="Remove from room"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -265,13 +321,13 @@ export default function RoomsPage() {
               <Sparkles className="w-8 h-8 text-[var(--gold)] mx-auto" />
               <h3 className="text-lg font-bold text-[var(--ink)]">Your Room is currently empty</h3>
               <p className="text-xs text-[var(--ink)]/60 max-w-sm mx-auto">
-                Browse our jewellery collection and click <strong>&ldquo;Pin to Room&rdquo;</strong> on any piece to start designing your board.
+                Browse our collection and click <strong>&ldquo;Pin to Room&rdquo;</strong> on any piece to start designing your board.
               </p>
               <Link
                 href="/c/all"
                 className="inline-flex items-center gap-2 px-5 py-2.5 bg-[var(--ink)] text-white text-xs font-semibold rounded-xl hover:bg-[var(--gold-deep)] transition"
               >
-                <span>Browse Gold Pieces</span>
+                <span>Browse Designs</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </Link>
             </div>
@@ -341,47 +397,84 @@ export default function RoomsPage() {
       )}
 
       {/* Vendor Quote Request Modal */}
-      {showQuoteModal && (
+      {showQuoteModal && activeRoom && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-          <div className="bg-white rounded-2xl p-6 max-w-md w-full border border-[var(--line)] shadow-2xl space-y-4">
+          <form
+            onSubmit={handleSubmitRoomRfq}
+            className="bg-white rounded-2xl p-6 max-w-md w-full border border-[var(--line)] shadow-2xl space-y-4 text-xs"
+          >
             <h3 className="font-serif text-lg font-bold text-[var(--ink)]">
               Request Custom Vendor Quote
             </h3>
-            <p className="text-xs text-[var(--ink)]/65">
-              Submit all {roomProducts.length} items in <strong>{activeRoom.name}</strong> to our registered artisan vendors for bundle pricing and customized making charges.
+            <p className="text-[var(--ink)]/65">
+              Submit all {roomProducts.length} items in <strong>{activeRoom.name}</strong> to our registered artisan sellers for bundle pricing and custom making quotes.
             </p>
 
-            <div className="p-3 bg-[var(--paper)] rounded-xl border border-[var(--line)] text-xs space-y-1">
+            <div className="p-3 bg-[var(--paper)] rounded-xl border border-[var(--line)] space-y-1">
               <div className="flex justify-between font-bold">
                 <span>Room Items:</span>
                 <span>{roomProducts.length} pieces</span>
               </div>
               <div className="flex justify-between">
                 <span>Standard Live Rate Total:</span>
-                <span>{formatINR(roomTotalStatutory)}</span>
+                <span className="tabular-nums">{formatINR(roomTotalStatutory)}</span>
               </div>
             </div>
 
-            <div className="pt-2 flex justify-end gap-2 text-xs">
+            <div className="space-y-1">
+              <label className="font-semibold text-[var(--ink)] block">Your Phone</label>
+              <input
+                type="tel"
+                value={rfqPhone}
+                onChange={(e) => setRfqPhone(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-[var(--line)] bg-[var(--paper)]"
+                required
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label className="font-semibold text-[var(--ink)] block">Bundle Customization Notes</label>
+              <textarea
+                rows={2}
+                value={rfqNotes}
+                onChange={(e) => setRfqNotes(e.target.value)}
+                placeholder="Preferred delivery date, ring sizes, or engraving requests..."
+                className="w-full px-3 py-2 rounded-xl border border-[var(--line)] bg-[var(--paper)]"
+              />
+            </div>
+
+            <div className="pt-2 flex justify-end gap-2">
               <button
+                type="button"
                 onClick={() => setShowQuoteModal(false)}
                 className="px-4 py-2 rounded-xl border border-[var(--line)] font-semibold"
               >
                 Close
               </button>
               <button
-                onClick={() => {
-                  setShowQuoteModal(false);
-                  showToast('Custom quote request sent to registered artisan vendors!');
-                }}
-                className="px-5 py-2 rounded-xl bg-[var(--gold-deep)] text-white font-semibold"
+                type="submit"
+                className="px-5 py-2 rounded-xl bg-[var(--gold-deep)] text-white font-semibold hover:opacity-90 transition"
               >
-                Submit RFQ to Vendors
+                Submit RFQ to Sellers
               </button>
             </div>
-          </div>
+          </form>
         </div>
       )}
     </div>
+  );
+}
+
+export default function RoomsPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="max-w-7xl mx-auto px-4 py-20 text-center text-xs text-[var(--muted)]">
+          Loading Jewellery Rooms...
+        </div>
+      }
+    >
+      <RoomsContent />
+    </Suspense>
   );
 }

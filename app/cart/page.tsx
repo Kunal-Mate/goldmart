@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -11,8 +11,6 @@ import {
   ShieldCheck,
   Scale,
   ArrowRight,
-  Info,
-  Tag,
   AlertTriangle,
 } from 'lucide-react';
 import { useMarketplace } from '../../lib/context/marketplace-context';
@@ -22,15 +20,17 @@ export default function CartPage() {
   const router = useRouter();
   const {
     cart,
+    isHydrated,
     removeFromCart,
     updateCartQty,
     clearCart,
     cartTotal,
     refreshPriceLock,
+    priceRules,
     showToast,
   } = useMarketplace();
 
-  // Timer countdown for the oldest locked item
+  // Timer countdown for the shortest locked item
   const [timeLeftSeconds, setTimeLeftSeconds] = useState<number>(15 * 60);
   const [couponCode, setCouponCode] = useState('');
   const [couponApplied, setCouponApplied] = useState(false);
@@ -38,17 +38,28 @@ export default function CartPage() {
   useEffect(() => {
     if (cart.length === 0) return;
 
-    const interval = setInterval(() => {
-      // Find shortest remaining lock time
+    const updateTimer = () => {
       const now = Date.now();
       const shortestRemaining = Math.min(
         ...cart.map((item) => Math.max(0, Math.floor((item.lockedUntil - now) / 1000)))
       );
       setTimeLeftSeconds(shortestRemaining);
-    }, 1000);
+    };
 
+    updateTimer();
+    const interval = setInterval(updateTimer, 1000);
     return () => clearInterval(interval);
   }, [cart]);
+
+  const extrasTotal = useMemo(
+    () =>
+      cart.reduce(
+        (sum, item) =>
+          sum + item.lockedBreakdown.extras.reduce((eSum, ex) => eSum + ex.amount, 0) * item.qty,
+        0
+      ),
+    [cart]
+  );
 
   const minutes = Math.floor(timeLeftSeconds / 60);
   const seconds = timeLeftSeconds % 60;
@@ -56,7 +67,8 @@ export default function CartPage() {
 
   const handleApplyCoupon = (e: React.FormEvent) => {
     e.preventDefault();
-    if (couponCode.trim().toUpperCase() === 'GOLD2026' || couponCode.trim().toUpperCase() === 'DEMO500') {
+    const normalized = couponCode.trim().toUpperCase();
+    if (normalized === 'GOLD2026' || normalized === 'DEMO500' || normalized === 'SUWARNA500') {
       setCouponApplied(true);
       showToast('Special ₹500 Making Charge Discount Applied!');
     } else {
@@ -67,6 +79,14 @@ export default function CartPage() {
   const discountAmount = couponApplied ? 500 : 0;
   const finalTotal = Math.max(0, cartTotal - discountAmount);
 
+  if (!isHydrated) {
+    return (
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 text-center text-xs text-[var(--muted)]">
+        Loading your shopping bag...
+      </div>
+    );
+  }
+
   if (cart.length === 0) {
     return (
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 text-center space-y-4">
@@ -74,10 +94,10 @@ export default function CartPage() {
           <ShoppingBag className="w-8 h-8" />
         </div>
         <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[var(--ink)]">
-          Your Shopping Cart is Empty
+          Your Shopping Bag is Empty
         </h2>
         <p className="text-xs sm:text-sm text-[var(--ink)]/60 max-w-sm mx-auto">
-          Explore our certified 18K & 14K lightweight gold designs priced live at bullion rates.
+          Explore our certified gold, 925 silver, and minted bullion designs priced live to the gram.
         </p>
         <div className="pt-2">
           <Link
@@ -104,33 +124,34 @@ export default function CartPage() {
       >
         <div className="flex items-center gap-3">
           <div
-            className={`w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 ${
+            className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${
               isExpired ? 'bg-[var(--bad)] text-white' : 'bg-[var(--gold)]/10 text-[var(--gold-deep)]'
             }`}
           >
-            {isExpired ? <AlertTriangle className="w-5 h-5" /> : <Clock className="w-5 h-5 animate-pulse" />}
+            {isExpired ? <AlertTriangle className="w-5 h-5" /> : <Clock className="w-5 h-5" />}
           </div>
           <div>
             <span className="text-xs font-bold uppercase tracking-wider block">
-              {isExpired ? 'Live Gold Price Lock Expired' : '15-Minute Bullion Price Lock Active'}
+              {isExpired ? 'Live Bullion Price Lock Expired' : '15-Minute Bullion Price Lock Active'}
             </span>
             <p className="text-xs text-[var(--ink)]/70">
               {isExpired
                 ? 'Bullion rates have moved. Please refresh the price lock to recalculate with latest rates.'
-                : 'Your cart prices are frozen at the current live rate to protect you against sudden intraday gold surges.'}
+                : 'Your bag prices are frozen at the current live rate to protect you against intraday bullion spikes.'}
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-3 self-end sm:self-center">
           {!isExpired ? (
-            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--paper)] border border-[var(--line)] font-mono text-sm font-bold text-[var(--gold-deep)]">
+            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--paper)] border border-[var(--line)] font-mono text-sm font-bold text-[var(--gold-deep)] tabular-nums">
               <span>{String(minutes).padStart(2, '0')}:{String(seconds).padStart(2, '0')}</span>
               <span className="text-[10px] font-sans text-[var(--ink)]/50 uppercase font-semibold">rem</span>
             </div>
           ) : null}
 
           <button
+            type="button"
             onClick={() => refreshPriceLock()}
             className="px-3.5 py-1.5 rounded-lg bg-[var(--ink)] text-white text-xs font-semibold hover:bg-[var(--gold-deep)] transition flex items-center gap-1.5"
           >
@@ -145,89 +166,104 @@ export default function CartPage() {
         <div className="lg:col-span-8 space-y-4">
           <div className="flex items-center justify-between pb-2 border-b border-[var(--line)] text-xs">
             <span className="font-semibold text-[var(--ink)]">
-              {cart.length} Gold Item{cart.length > 1 ? 's' : ''} in Bag
+              {cart.length} Certified Piece{cart.length > 1 ? 's' : ''} in Bag
             </span>
             <button
+              type="button"
               onClick={clearCart}
               className="text-[var(--ink)]/60 hover:text-[var(--bad)] transition text-xs font-medium"
             >
-              Clear Cart
+              Clear Bag
             </button>
           </div>
 
-          {cart.map((item) => (
-            <div
-              key={item.id}
-              className="p-4 sm:p-5 rounded-2xl bg-white border border-[var(--line)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-xs"
-            >
-              <div className="flex items-start gap-4">
-                <img
-                  src={item.product.images[0]}
-                  alt={item.product.title}
-                  className="w-20 h-20 rounded-xl object-cover border border-[var(--line)] bg-[var(--paper)] flex-shrink-0"
-                />
-                <div className="space-y-1">
-                  <span className="px-2 py-0.5 rounded-full text-[9px] font-bold uppercase bg-[var(--paper)] text-[var(--gold-deep)] border border-[var(--line)]">
-                    {item.product.karat} • {item.product.netWeightG}g
-                  </span>
-                  <h3 className="text-sm font-bold text-[var(--ink)] line-clamp-1">
-                    {item.product.title}
-                  </h3>
-                  <div className="text-xs text-[var(--ink)]/60">
-                    Size: <strong>{item.variantSize}</strong> • HUID: <span className="font-mono">{item.product.huid}</span>
+          {cart.map((item) => {
+            const isSilver = item.product.metalType === 'silver';
+            const purityLabel = isSilver
+              ? `${item.product.silverPurity || '999'} Silver`
+              : item.product.karat;
+            return (
+              <div
+                key={item.id}
+                className="p-4 sm:p-5 rounded-2xl bg-white border border-[var(--line)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-xs"
+              >
+                <div className="flex items-start gap-4">
+                  <img
+                    src={item.product.images[0]}
+                    alt={item.product.title}
+                    referrerPolicy="no-referrer"
+                    className="w-20 h-20 rounded-xl object-cover border border-[var(--line)] bg-[var(--paper)] shrink-0"
+                  />
+                  <div className="space-y-1">
+                    <span className="px-2 py-0.5 rounded-full text-[9px] font-bold uppercase bg-[var(--paper)] text-[var(--gold-deep)] border border-[var(--line)]">
+                      {purityLabel} · {item.product.netWeightG}g
+                    </span>
+                    <Link href={`/p/${item.product.slug}`} className="block hover:text-[var(--rose)] transition-colors">
+                      <h3 className="text-sm font-bold text-[var(--ink)] line-clamp-1">
+                        {item.product.title}
+                      </h3>
+                    </Link>
+                    <div className="text-xs text-[var(--ink)]/60">
+                      Size: <strong>{item.variantSize}</strong> · HUID: <span className="font-mono">{item.product.huid}</span>
+                    </div>
+                    <div className="text-[11px] text-[var(--gold-deep)] font-medium tabular-nums">
+                      Locked at {formatINR(item.lockedRatePerGram, isSilver)}/g
+                    </div>
                   </div>
-                  <div className="text-[11px] text-[var(--gold-deep)] font-medium">
-                    Locked at {formatINR(item.lockedRatePerGram)}/g
+                </div>
+
+                {/* Price & Qty Controls */}
+                <div className="flex items-center justify-between sm:justify-end gap-6 w-full sm:w-auto pt-3 sm:pt-0 border-t sm:border-t-0 border-[var(--line)]">
+                  <div className="flex items-center border border-[var(--line)] rounded-lg overflow-hidden bg-[var(--paper)] text-xs font-semibold">
+                    <button
+                      type="button"
+                      onClick={() => updateCartQty(item.id, item.qty - 1)}
+                      className="px-2.5 py-1 hover:bg-black/5 transition"
+                      aria-label="Decrease quantity"
+                    >
+                      -
+                    </button>
+                    <span className="px-3 py-1 bg-white text-[var(--ink)] tabular-nums">{item.qty}</span>
+                    <button
+                      type="button"
+                      onClick={() => updateCartQty(item.id, item.qty + 1)}
+                      className="px-2.5 py-1 hover:bg-black/5 transition"
+                      aria-label="Increase quantity"
+                    >
+                      +
+                    </button>
                   </div>
+
+                  <div className="text-right">
+                    <div className="text-base font-bold font-serif text-[var(--ink)] tabular-nums">
+                      {formatINR(item.lockedBreakdown.totalStatutory * item.qty)}
+                    </div>
+                    <div className="text-[10px] text-[var(--ink)]/50 tabular-nums">
+                      {formatINR(item.lockedBreakdown.totalDisplay)} each
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => removeFromCart(item.id)}
+                    className="p-1.5 text-[var(--ink)]/40 hover:text-[var(--bad)] transition"
+                    title="Remove item"
+                    aria-label="Remove item"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
                 </div>
               </div>
-
-              {/* Price & Qty Controls */}
-              <div className="flex items-center justify-between sm:justify-end gap-6 w-full sm:w-auto pt-3 sm:pt-0 border-t sm:border-t-0 border-[var(--line)]">
-                {/* Qty incrementer */}
-                <div className="flex items-center border border-[var(--line)] rounded-lg overflow-hidden bg-[var(--paper)] text-xs font-semibold">
-                  <button
-                    onClick={() => updateCartQty(item.id, item.qty - 1)}
-                    className="px-2.5 py-1 hover:bg-black/5 transition"
-                  >
-                    -
-                  </button>
-                  <span className="px-3 py-1 bg-white text-[var(--ink)]">{item.qty}</span>
-                  <button
-                    onClick={() => updateCartQty(item.id, item.qty + 1)}
-                    className="px-2.5 py-1 hover:bg-black/5 transition"
-                  >
-                    +
-                  </button>
-                </div>
-
-                <div className="text-right">
-                  <div className="text-base font-bold font-serif text-[var(--ink)]">
-                    {formatINR(item.lockedBreakdown.totalStatutory * item.qty)}
-                  </div>
-                  <div className="text-[10px] text-[var(--ink)]/50">
-                    {formatINR(item.lockedBreakdown.totalDisplay)} each
-                  </div>
-                </div>
-
-                <button
-                  onClick={() => removeFromCart(item.id)}
-                  className="p-1.5 text-[var(--ink)]/40 hover:text-[var(--bad)] transition"
-                  title="Remove item"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-          ))}
+            );
+          })}
 
           {/* Weight Variance Guarantee Explainer */}
           <div className="p-4 rounded-2xl bg-[var(--paper)] border border-[var(--line)] flex items-start gap-3 text-xs text-[var(--ink)]/80">
-            <Scale className="w-5 h-5 text-[var(--gold)] flex-shrink-0 mt-0.5" />
+            <Scale className="w-5 h-5 text-[var(--gold)] shrink-0 mt-0.5" />
             <div>
               <h4 className="font-bold text-[var(--ink)]">Weight Variance Refund Guarantee</h4>
               <p className="mt-0.5 leading-relaxed text-[11px] text-[var(--ink)]/70">
-                Jewellery weights are estimated at standard average. When packed, your piece is weighed on certified scales. If it weighs even 0.01g less than declared, the exact gold value difference is automatically refunded to your original payment method.
+                Jewellery weights are estimated at standard average. When packed, your piece is weighed on certified scales. If it weighs even 0.01g less than declared, the exact value difference is automatically refunded to your original payment method.
               </p>
             </div>
           </div>
@@ -258,45 +294,45 @@ export default function CartPage() {
 
           {couponApplied && (
             <div className="flex items-center justify-between text-xs text-[var(--ok)] bg-[var(--ok)]/10 px-3 py-1.5 rounded-lg font-medium">
-              <span>Coupon DEMO500 Applied</span>
-              <span>-₹500.00</span>
+              <span>Coupon Applied</span>
+              <span className="tabular-nums">-₹500.00</span>
             </div>
           )}
 
           {/* Itemized Snapshot */}
           <div className="space-y-2.5 text-xs text-[var(--ink)]/80">
             <div className="flex justify-between">
-              <span>Total Gold Value</span>
-              <span className="font-semibold text-[var(--ink)]">
-                {formatINR(cart.reduce((sum, i) => sum + i.lockedBreakdown.goldValue * i.qty, 0))}
+              <span>Total Metal Value</span>
+              <span className="font-semibold text-[var(--ink)] tabular-nums">
+                {formatINR(cart.reduce((sum, i) => sum + i.lockedBreakdown.goldValue * i.qty, 0), true)}
               </span>
             </div>
 
             <div className="flex justify-between">
-              <span>Total Making Charges (13%)</span>
-              <span className="font-semibold text-[var(--ink)]">
-                {formatINR(cart.reduce((sum, i) => sum + i.lockedBreakdown.makingCharge * i.qty, 0))}
+              <span>Total Making Charges</span>
+              <span className="font-semibold text-[var(--ink)] tabular-nums">
+                {formatINR(cart.reduce((sum, i) => sum + i.lockedBreakdown.makingCharge * i.qty, 0), true)}
               </span>
             </div>
 
             <div className="flex justify-between">
-              <span>GST on Gold (3%)</span>
-              <span className="font-semibold text-[var(--ink)]">
-                {formatINR(cart.reduce((sum, i) => sum + i.lockedBreakdown.gstOnGold * i.qty, 0))}
+              <span>GST on Metal ({priceRules.gstGoldPercent}%)</span>
+              <span className="font-semibold text-[var(--ink)] tabular-nums">
+                {formatINR(cart.reduce((sum, i) => sum + i.lockedBreakdown.gstOnGold * i.qty, 0), true)}
               </span>
             </div>
 
             <div className="flex justify-between">
-              <span>GST on Making (5%)</span>
-              <span className="font-semibold text-[var(--ink)]">
-                {formatINR(cart.reduce((sum, i) => sum + i.lockedBreakdown.gstOnMaking * i.qty, 0))}
+              <span>GST on Making ({priceRules.gstMakingPercent}%)</span>
+              <span className="font-semibold text-[var(--ink)] tabular-nums">
+                {formatINR(cart.reduce((sum, i) => sum + i.lockedBreakdown.gstOnMaking * i.qty, 0), true)}
               </span>
             </div>
 
             <div className="flex justify-between">
-              <span>BIS Hallmarking & HUID</span>
-              <span className="font-semibold text-[var(--ink)]">
-                {formatINR(cart.length * 45)}
+              <span>Platform Fees &amp; BIS HUID</span>
+              <span className="font-semibold text-[var(--ink)] tabular-nums">
+                {formatINR(extrasTotal, true)}
               </span>
             </div>
 
@@ -308,7 +344,7 @@ export default function CartPage() {
             {couponApplied && (
               <div className="flex justify-between text-[var(--ok)]">
                 <span>Special Promo Discount</span>
-                <span className="font-semibold">-₹500.00</span>
+                <span className="font-semibold tabular-nums">-₹500.00</span>
               </div>
             )}
           </div>
@@ -320,11 +356,11 @@ export default function CartPage() {
                 Grand Total
               </span>
               <span className="text-[10px] text-[var(--ink)]/50">
-                Inclusive of all taxes & insurance
+                Inclusive of all taxes &amp; insurance
               </span>
             </div>
             <div className="text-right">
-              <span className="text-2xl font-bold font-serif text-[var(--gold-deep)]">
+              <span className="text-2xl font-bold font-serif text-[var(--gold-deep)] tabular-nums">
                 {formatINR(finalTotal)}
               </span>
             </div>
@@ -332,6 +368,7 @@ export default function CartPage() {
 
           {/* Checkout Button */}
           <button
+            type="button"
             onClick={() => router.push('/checkout')}
             disabled={isExpired}
             className={`w-full py-3.5 px-4 rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 shadow-md ${

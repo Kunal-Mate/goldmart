@@ -17,15 +17,20 @@ import {
 import {
   useMarketplace,
   DynamicPricingParameter,
+  PriceRulesState,
 } from '../../lib/context/marketplace-context';
 import { Karat, formatINR } from '../../lib/pricing';
+import { SilverPurity } from '../../lib/data/mock-catalog';
 import { UserRole } from '../../lib/rbac';
 import { PortalGuard } from '../../components/PortalGuard';
 
 function SuperAdminContent() {
   const {
     goldRates,
+    silverRates,
+    rateUpdatedAt,
     updateGoldRate,
+    updateSilverRate,
     rateOverrideLog,
     priceRules,
     updatePriceRules,
@@ -53,19 +58,26 @@ function SuperAdminContent() {
   const [paramKarat, setParamKarat] = useState<'ALL' | Karat>('ALL');
   const [paramMandatory, setParamMandatory] = useState(true);
 
-  // Core Rules Local Form State
-  const [makingPct, setMakingPct] = useState(priceRules.makingChargePercent);
-  const [minMaking, setMinMaking] = useState(priceRules.minMakingPercent);
-  const [maxMaking, setMaxMaking] = useState(priceRules.maxMakingPercent);
-  const [gstGold, setGstGold] = useState(priceRules.gstGoldPercent);
-  const [gstMaking, setGstMaking] = useState(priceRules.gstMakingPercent);
-  const [commissionPct, setCommissionPct] = useState(priceRules.vendorCommissionPercent);
-  const [alt18Mode, setAlt18Mode] = useState(priceRules.isAlternative18Gst);
+  // Core Rules Local Draft Edits (falls back cleanly to hydrated priceRules)
+  const [ruleEdits, setRuleEdits] = useState<Partial<PriceRulesState>>({});
+  const makingPct = ruleEdits.makingChargePercent ?? priceRules.makingChargePercent;
+  const minMaking = ruleEdits.minMakingPercent ?? priceRules.minMakingPercent;
+  const maxMaking = ruleEdits.maxMakingPercent ?? priceRules.maxMakingPercent;
+  const gstGold = ruleEdits.gstGoldPercent ?? priceRules.gstGoldPercent;
+  const gstMaking = ruleEdits.gstMakingPercent ?? priceRules.gstMakingPercent;
+  const commissionPct = ruleEdits.vendorCommissionPercent ?? priceRules.vendorCommissionPercent;
+  const alt18Mode = ruleEdits.isAlternative18Gst ?? priceRules.isAlternative18Gst;
 
   // Rate Override Form State
+  const [overrideMetal, setOverrideMetal] = useState<'gold' | 'silver'>('gold');
   const [overrideKarat, setOverrideKarat] = useState<Karat>('18K');
-  const [overrideRate, setOverrideRate] = useState<number>(goldRates['18K']);
+  const [overrideSilverPurity, setOverrideSilverPurity] = useState<SilverPurity>('999');
+  const [customOverrideRate, setOverrideRate] = useState<number | null>(null);
   const [overrideReason, setOverrideReason] = useState('Afternoon bullion spot fix calibration');
+
+  const overrideRate =
+    customOverrideRate ??
+    (overrideMetal === 'silver' ? silverRates[overrideSilverPurity] : goldRates[overrideKarat]);
 
   // Live 1.0g 18K Checkout Preview
   const livePreview = computeCustomPrice(goldRates['18K'], 1.0, '18K', makingPct);
@@ -98,6 +110,7 @@ function SuperAdminContent() {
       vendorCommissionPercent: commissionPct,
       isAlternative18Gst: alt18Mode,
     });
+    setRuleEdits({});
   };
 
   const handleApplyOverride = (e: React.FormEvent) => {
@@ -107,7 +120,12 @@ function SuperAdminContent() {
       showToast('Mandatory audit reason required for bullion override.');
       return;
     }
-    updateGoldRate(overrideKarat, overrideRate, overrideReason.trim());
+    if (overrideMetal === 'silver') {
+      updateSilverRate(overrideSilverPurity, overrideRate, overrideReason.trim());
+    } else {
+      updateGoldRate(overrideKarat, overrideRate, overrideReason.trim());
+    }
+    setOverrideRate(null);
   };
 
   const calcTypeLabel = (t: DynamicPricingParameter['calculationType'], v: number) => {
@@ -133,7 +151,7 @@ function SuperAdminContent() {
           <div className="pb-4 border-b border-white/10 space-y-1">
             <span className="text-[11px] font-semibold text-[var(--rose)] flex items-center gap-1.5">
               <Shield className="w-3.5 h-3.5" />
-              <span>Super Admin Governance</span>
+              <span>Suwarna Setu Super Admin</span>
             </span>
             <h2 className="font-serif text-xl font-bold text-white">
               Pricing &amp; Policy
@@ -454,7 +472,12 @@ function SuperAdminContent() {
                     type="number"
                     step="0.5"
                     value={makingPct}
-                    onChange={(e) => setMakingPct(parseFloat(e.target.value) || 0)}
+                    onChange={(e) =>
+                      setRuleEdits((prev) => ({
+                        ...prev,
+                        makingChargePercent: parseFloat(e.target.value) || 0,
+                      }))
+                    }
                     className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] font-bold tabular-nums"
                   />
                 </div>
@@ -464,7 +487,12 @@ function SuperAdminContent() {
                     type="number"
                     step="0.5"
                     value={minMaking}
-                    onChange={(e) => setMinMaking(parseFloat(e.target.value) || 0)}
+                    onChange={(e) =>
+                      setRuleEdits((prev) => ({
+                        ...prev,
+                        minMakingPercent: parseFloat(e.target.value) || 0,
+                      }))
+                    }
                     className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] font-bold tabular-nums"
                   />
                 </div>
@@ -474,7 +502,12 @@ function SuperAdminContent() {
                     type="number"
                     step="0.5"
                     value={maxMaking}
-                    onChange={(e) => setMaxMaking(parseFloat(e.target.value) || 0)}
+                    onChange={(e) =>
+                      setRuleEdits((prev) => ({
+                        ...prev,
+                        maxMakingPercent: parseFloat(e.target.value) || 0,
+                      }))
+                    }
                     className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] font-bold tabular-nums"
                   />
                 </div>
@@ -487,7 +520,12 @@ function SuperAdminContent() {
                     type="number"
                     step="0.1"
                     value={gstGold}
-                    onChange={(e) => setGstGold(parseFloat(e.target.value) || 0)}
+                    onChange={(e) =>
+                      setRuleEdits((prev) => ({
+                        ...prev,
+                        gstGoldPercent: parseFloat(e.target.value) || 0,
+                      }))
+                    }
                     className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] font-bold tabular-nums"
                   />
                 </div>
@@ -497,7 +535,12 @@ function SuperAdminContent() {
                     type="number"
                     step="0.1"
                     value={gstMaking}
-                    onChange={(e) => setGstMaking(parseFloat(e.target.value) || 0)}
+                    onChange={(e) =>
+                      setRuleEdits((prev) => ({
+                        ...prev,
+                        gstMakingPercent: parseFloat(e.target.value) || 0,
+                      }))
+                    }
                     className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] font-bold tabular-nums"
                   />
                 </div>
@@ -507,7 +550,12 @@ function SuperAdminContent() {
                     type="number"
                     step="0.5"
                     value={commissionPct}
-                    onChange={(e) => setCommissionPct(parseFloat(e.target.value) || 0)}
+                    onChange={(e) =>
+                      setRuleEdits((prev) => ({
+                        ...prev,
+                        vendorCommissionPercent: parseFloat(e.target.value) || 0,
+                      }))
+                    }
                     className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] font-bold tabular-nums"
                   />
                 </div>
@@ -517,7 +565,12 @@ function SuperAdminContent() {
                 <input
                   type="checkbox"
                   checked={alt18Mode}
-                  onChange={(e) => setAlt18Mode(e.target.checked)}
+                  onChange={(e) =>
+                    setRuleEdits((prev) => ({
+                      ...prev,
+                      isAlternative18Gst: e.target.checked,
+                    }))
+                  }
                   className="mt-0.5 accent-[var(--rose)]"
                 />
                 <div>
@@ -545,86 +598,160 @@ function SuperAdminContent() {
 
         {/* TAB 3: BULLION RATE OVERRIDE */}
         {activeTab === 'rates' && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-            <div className="lg:col-span-6 bg-white rounded-2xl border border-[var(--line)] p-6 space-y-5">
-              <h2 className="font-serif text-xl font-bold text-[var(--ink)]">
-                Manual Spot Rate Override
-              </h2>
-              <form onSubmit={handleApplyOverride} className="space-y-4 text-xs">
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="space-y-1">
-                    <label className="font-semibold text-[var(--ink)] block">Karat</label>
-                    <select
-                      value={overrideKarat}
-                      onChange={(e) => {
-                        const k = e.target.value as Karat;
-                        setOverrideKarat(k);
-                        setOverrideRate(goldRates[k]);
-                      }}
-                      className="w-full px-3 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] font-semibold"
-                    >
-                      {(['24K', '22K', '18K', '14K', '9K'] as Karat[]).map((k) => (
-                        <option key={k} value={k}>
-                          {k} ({formatINR(goldRates[k])}/g)
-                        </option>
-                      ))}
-                    </select>
+          <div className="space-y-6">
+            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3 text-xs">
+              {(['24K', '22K', '18K', '14K'] as Karat[]).map((k) => (
+                <div key={k} className="bg-white p-3.5 rounded-xl border border-[var(--line)]">
+                  <span className="text-[11px] text-[var(--muted)] block">{k} Gold</span>
+                  <strong className="text-base font-bold text-[var(--ink)] tabular-nums">
+                    {formatINR(goldRates[k])}/g
+                  </strong>
+                </div>
+              ))}
+              {(['999', '925'] as SilverPurity[]).map((sp) => (
+                <div key={sp} className="bg-white p-3.5 rounded-xl border border-[var(--line)]">
+                  <span className="text-[11px] text-[var(--muted)] block">Silver {sp}</span>
+                  <strong className="text-base font-bold text-[var(--ink)] tabular-nums">
+                    {formatINR(silverRates[sp], true)}/g
+                  </strong>
+                </div>
+              ))}
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+              <div className="lg:col-span-6 bg-white rounded-2xl border border-[var(--line)] p-6 space-y-5">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="font-serif text-xl font-bold text-[var(--ink)]">
+                    Manual Spot Rate Override
+                  </h2>
+                  <span className="text-[11px] text-[var(--muted)] tabular-nums">
+                    Updated: {rateUpdatedAt}
+                  </span>
+                </div>
+
+                <div className="inline-flex rounded-xl border border-[var(--line)] bg-[var(--paper)] p-1 text-xs font-semibold">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOverrideMetal('gold');
+                      setOverrideRate(goldRates[overrideKarat]);
+                    }}
+                    className={`px-3.5 py-1.5 rounded-lg transition-colors ${
+                      overrideMetal === 'gold' ? 'bg-[var(--ink)] text-white' : 'text-[var(--muted)]'
+                    }`}
+                  >
+                    Gold Bullion (24K–9K)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOverrideMetal('silver');
+                      setOverrideRate(silverRates[overrideSilverPurity]);
+                    }}
+                    className={`px-3.5 py-1.5 rounded-lg transition-colors ${
+                      overrideMetal === 'silver' ? 'bg-[var(--ink)] text-white' : 'text-[var(--muted)]'
+                    }`}
+                  >
+                    Silver Bullion (999 / 925)
+                  </button>
+                </div>
+
+                <form onSubmit={handleApplyOverride} className="space-y-4 text-xs">
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1">
+                      <label className="font-semibold text-[var(--ink)] block">
+                        {overrideMetal === 'silver' ? 'Silver Purity' : 'Gold Karat'}
+                      </label>
+                      {overrideMetal === 'gold' ? (
+                        <select
+                          value={overrideKarat}
+                          onChange={(e) => {
+                            const k = e.target.value as Karat;
+                            setOverrideKarat(k);
+                            setOverrideRate(goldRates[k]);
+                          }}
+                          className="w-full px-3 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] font-semibold"
+                        >
+                          {(['24K', '22K', '18K', '14K', '9K'] as Karat[]).map((k) => (
+                            <option key={k} value={k}>
+                              {k} ({formatINR(goldRates[k])}/g)
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <select
+                          value={overrideSilverPurity}
+                          onChange={(e) => {
+                            const p = e.target.value as SilverPurity;
+                            setOverrideSilverPurity(p);
+                            setOverrideRate(silverRates[p]);
+                          }}
+                          className="w-full px-3 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] font-semibold"
+                        >
+                          {(['999', '925'] as SilverPurity[]).map((p) => (
+                            <option key={p} value={p}>
+                              {p} ({formatINR(silverRates[p], true)}/g)
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                    </div>
+
+                    <div className="space-y-1">
+                      <label className="font-semibold text-[var(--ink)] block">New Rate (₹/g)</label>
+                      <input
+                        type="number"
+                        step={overrideMetal === 'silver' ? '0.1' : '1'}
+                        value={overrideRate}
+                        onChange={(e) => setOverrideRate(parseFloat(e.target.value) || 0)}
+                        className="w-full px-3 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] font-bold tabular-nums"
+                        required
+                      />
+                    </div>
                   </div>
 
                   <div className="space-y-1">
-                    <label className="font-semibold text-[var(--ink)] block">New Rate (₹/g)</label>
-                    <input
-                      type="number"
-                      step="1"
-                      value={overrideRate}
-                      onChange={(e) => setOverrideRate(parseFloat(e.target.value) || 0)}
-                      className="w-full px-3 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] font-bold tabular-nums"
+                    <label className="font-semibold text-[var(--ink)] block">Mandatory Audit Reason</label>
+                    <textarea
+                      rows={2}
+                      value={overrideReason}
+                      onChange={(e) => setOverrideReason(e.target.value)}
+                      className="w-full px-3 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper)]"
                       required
                     />
                   </div>
-                </div>
 
-                <div className="space-y-1">
-                  <label className="font-semibold text-[var(--ink)] block">Mandatory Audit Reason</label>
-                  <textarea
-                    rows={2}
-                    value={overrideReason}
-                    onChange={(e) => setOverrideReason(e.target.value)}
-                    className="w-full px-3 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper)]"
-                    required
-                  />
-                </div>
+                  <button
+                    type="submit"
+                    className="px-6 py-2.5 rounded-xl bg-[var(--ink)] text-white font-semibold hover:bg-[var(--rose)] transition-colors"
+                  >
+                    Apply Rate Override
+                  </button>
+                </form>
+              </div>
 
-                <button
-                  type="submit"
-                  className="px-6 py-2.5 rounded-xl bg-[var(--ink)] text-white font-semibold hover:bg-[var(--rose)] transition-colors"
-                >
-                  Apply Rate Override
-                </button>
-              </form>
-            </div>
-
-            <div className="lg:col-span-6 bg-white rounded-2xl border border-[var(--line)] p-6 space-y-4">
-              <h3 className="font-serif text-lg font-bold text-[var(--ink)]">Recent Rate Overrides</h3>
-              {rateOverrideLog.length === 0 ? (
-                <p className="text-xs text-[var(--muted)]">
-                  No manual overrides recorded in this session. Running live feed rates.
-                </p>
-              ) : (
-                <div className="space-y-2.5 text-xs">
-                  {rateOverrideLog.map((log, i) => (
-                    <div key={i} className="p-3.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] space-y-1">
-                      <div className="flex justify-between font-bold">
-                        <span>{log.karat} Gold</span>
-                        <span className="font-mono tabular-nums text-[var(--rose)]">
-                          {formatINR(log.oldRate)} → {formatINR(log.newRate)}
-                        </span>
+              <div className="lg:col-span-6 bg-white rounded-2xl border border-[var(--line)] p-6 space-y-4">
+                <h3 className="font-serif text-lg font-bold text-[var(--ink)]">Recent Rate Overrides</h3>
+                {rateOverrideLog.length === 0 ? (
+                  <p className="text-xs text-[var(--muted)]">
+                    No manual overrides recorded in this session. Running live feed rates.
+                  </p>
+                ) : (
+                  <div className="space-y-2.5 text-xs">
+                    {rateOverrideLog.map((log, i) => (
+                      <div key={i} className="p-3.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] space-y-1">
+                        <div className="flex justify-between font-bold">
+                          <span>{log.karat}</span>
+                          <span className="font-mono tabular-nums text-[var(--rose)]">
+                            {formatINR(log.oldRate, true)} → {formatINR(log.newRate, true)}
+                          </span>
+                        </div>
+                        <div className="text-[var(--muted)]">{log.reason}</div>
                       </div>
-                      <div className="text-[var(--muted)]">{log.reason}</div>
-                    </div>
-                  ))}
-                </div>
-              )}
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         )}
@@ -657,9 +784,11 @@ function SuperAdminContent() {
                           className="px-3 py-1.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] font-semibold"
                         >
                           <option value="customer">customer</option>
+                          <option value="dealer">dealer (B2B)</option>
                           <option value="vendor">vendor</option>
+                          <option value="vendor_staff">vendor_staff</option>
                           <option value="agent">agent</option>
-                          <option value="dealer">dealer</option>
+                          <option value="finance_admin">finance_admin</option>
                           <option value="admin">admin</option>
                           <option value="super_admin">super_admin</option>
                         </select>

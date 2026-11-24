@@ -50,9 +50,9 @@ export function Header() {
   const getDashboardHref = () => {
     if (!currentUser) return '/login';
     if (currentUser.role === 'super_admin') return '/super-admin';
-    if (currentUser.role === 'admin') return '/admin';
-    if (currentUser.role === 'vendor') return '/vendor';
-    return '/rooms';
+    if (currentUser.role === 'admin' || currentUser.role === 'finance_admin') return '/admin';
+    if (currentUser.role === 'vendor' || currentUser.role === 'vendor_staff') return '/vendor';
+    return '/orders';
   };
 
   return (
@@ -77,44 +77,44 @@ export function Header() {
               href="/"
               className="font-serif text-2xl sm:text-3xl font-bold tracking-tight text-[var(--ink)] whitespace-nowrap shrink-0"
             >
-              Gold<span className="text-[var(--rose)]">Mart</span>
+              Suwarna <span className="text-[var(--gold-deep)]">Setu</span>
             </Link>
           </div>
 
           {/* Zone 2: Clean Single-Line Navigation Links */}
           <nav
             aria-label="Primary Navigation"
-            className="hidden lg:flex items-center gap-7 text-sm font-medium text-[var(--muted)]"
+            className="hidden lg:flex items-center gap-6 text-sm font-medium text-[var(--muted)]"
           >
             <Link
               href="/c/all"
               className="hover:text-[var(--ink)] transition-colors whitespace-nowrap shrink-0 py-1 border-b-2 border-transparent hover:border-[var(--rose)]"
             >
-              All Jewellery
+              Shop All
             </Link>
             <Link
-              href="/c/rings"
+              href="/c/silver"
               className="hover:text-[var(--ink)] transition-colors whitespace-nowrap shrink-0 py-1 border-b-2 border-transparent hover:border-[var(--rose)]"
             >
-              Rings
+              Silver
             </Link>
             <Link
-              href="/c/earrings"
+              href="/c/coins"
               className="hover:text-[var(--ink)] transition-colors whitespace-nowrap shrink-0 py-1 border-b-2 border-transparent hover:border-[var(--rose)]"
             >
-              Earrings
-            </Link>
-            <Link
-              href="/c/mangalsutras"
-              className="hover:text-[var(--ink)] transition-colors whitespace-nowrap shrink-0 py-1 border-b-2 border-transparent hover:border-[var(--rose)]"
-            >
-              Mangalsutras
+              Coins &amp; Bars
             </Link>
             <Link
               href="/gold-rate"
               className="hover:text-[var(--ink)] transition-colors whitespace-nowrap shrink-0 py-1 border-b-2 border-transparent hover:border-[var(--rose)]"
             >
-              Gold Rate
+              Live Rates
+            </Link>
+            <Link
+              href="/orders"
+              className="hover:text-[var(--ink)] transition-colors whitespace-nowrap shrink-0 py-1 border-b-2 border-transparent hover:border-[var(--rose)]"
+            >
+              My Orders
             </Link>
             <Link
               href="/rooms"
@@ -332,11 +332,11 @@ export function Header() {
       {mobileMenuOpen && (
         <div className="lg:hidden border-t border-[var(--line)] bg-white px-4 py-4 space-y-4">
           <div className="grid grid-cols-2 gap-2 text-sm font-medium">
-            <Link href="/c/all" onClick={() => setMobileMenuOpen(false)} className="p-2.5 hover:bg-[var(--blush)] rounded-lg">All Jewellery</Link>
-            <Link href="/c/rings" onClick={() => setMobileMenuOpen(false)} className="p-2.5 hover:bg-[var(--blush)] rounded-lg">Rings</Link>
-            <Link href="/c/earrings" onClick={() => setMobileMenuOpen(false)} className="p-2.5 hover:bg-[var(--blush)] rounded-lg">Earrings</Link>
-            <Link href="/c/mangalsutras" onClick={() => setMobileMenuOpen(false)} className="p-2.5 hover:bg-[var(--blush)] rounded-lg">Mangalsutras</Link>
-            <Link href="/gold-rate" onClick={() => setMobileMenuOpen(false)} className="p-2.5 hover:bg-[var(--blush)] rounded-lg">Gold Rate Hub</Link>
+            <Link href="/c/all" onClick={() => setMobileMenuOpen(false)} className="p-2.5 hover:bg-[var(--blush)] rounded-lg">Shop All</Link>
+            <Link href="/c/silver" onClick={() => setMobileMenuOpen(false)} className="p-2.5 hover:bg-[var(--blush)] rounded-lg">Silver Jewellery</Link>
+            <Link href="/c/coins" onClick={() => setMobileMenuOpen(false)} className="p-2.5 hover:bg-[var(--blush)] rounded-lg">Coins &amp; Bars</Link>
+            <Link href="/gold-rate" onClick={() => setMobileMenuOpen(false)} className="p-2.5 hover:bg-[var(--blush)] rounded-lg">Live Rates</Link>
+            <Link href="/orders" onClick={() => setMobileMenuOpen(false)} className="p-2.5 hover:bg-[var(--blush)] rounded-lg">My Orders</Link>
             <Link href="/rooms" onClick={() => setMobileMenuOpen(false)} className="p-2.5 hover:bg-[var(--blush)] rounded-lg">My Rooms</Link>
           </div>
           <div className="pt-3 border-t border-[var(--line)] grid grid-cols-2 gap-2">

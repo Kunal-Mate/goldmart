@@ -7,18 +7,24 @@ export interface ProductVariant {
   sku: string;
 }
 
+export type MetalType = 'gold' | 'silver';
+export type SilverPurity = '999' | '925';
+
 export interface CatalogProduct {
   id: string;
   title: string;
   slug: string;
   categorySlug: string;
   categoryName: string;
+  metalType?: MetalType;
+  silverPurity?: SilverPurity;
   karat: Karat;
   colour: 'yellow' | 'rose' | 'white';
   netWeightG: number;
   stoneWeightG: number;
   stoneCharge: number;
-  makingRuleType: 'percent' | 'per_gram';
+  wastagePercent?: number;
+  makingRuleType: 'percent' | 'per_gram' | 'fixed';
   makingRuleValue: number;
   huid: string;
   isDemo: boolean;
@@ -48,6 +54,11 @@ export const MOCK_GOLD_RATES: Record<Karat, number> = {
   '9K': 4796.00,
 };
 
+export const MOCK_SILVER_RATES: Record<SilverPurity, number> = {
+  '999': 98.50,
+  '925': 91.20,
+};
+
 export const MOCK_CATEGORIES = [
   { id: 'rings', name: 'Rings', slug: 'rings', image: '/images/jewellery_gold_ring.jpg', count: 6 },
   { id: 'earrings', name: 'Earrings', slug: 'earrings', image: '/images/jewellery_gold_earrings.jpg', count: 5 },
@@ -55,7 +66,8 @@ export const MOCK_CATEGORIES = [
   { id: 'mangalsutras', name: 'Mangalsutras', slug: 'mangalsutras', image: '/images/jewellery_gold_mangalsutra.jpg', count: 3 },
   { id: 'bangles-bracelets', name: 'Bangles & Bracelets', slug: 'bangles-bracelets', image: '/images/jewellery_gold_mangalsutra.jpg', count: 4 },
   { id: 'chains', name: 'Chains', slug: 'chains', image: '/images/jewellery_gold_chain.jpg', count: 4 },
-  { id: 'nose-pins', name: 'Nose Pins', slug: 'nose-pins', image: '/images/jewellery_gold_chain.jpg', count: 4 },
+  { id: 'silver', name: 'Silver Jewellery', slug: 'silver', image: '/images/jewellery_gold_pendant.jpg', count: 2 },
+  { id: 'coins', name: 'Coins & Bars', slug: 'coins', image: '/images/hero_giva_gold_campaign.jpg', count: 2 },
 ];
 
 export const MOCK_COLLECTIONS = [
@@ -365,14 +377,98 @@ export const MOCK_PRODUCTS: CatalogProduct[] = [
       isBestSeller: num % 3 === 0,
     };
   }),
+  {
+    id: 'prod-31',
+    title: '24K Pure Mint Gold Coin (2g)',
+    slug: 'suwarna-24k-mint-gold-coin-2g',
+    categorySlug: 'coins',
+    categoryName: 'Coins & Bars',
+    metalType: 'gold',
+    karat: '24K',
+    colour: 'yellow',
+    netWeightG: 2.000,
+    stoneWeightG: 0,
+    stoneCharge: 0,
+    makingRuleType: 'percent',
+    makingRuleValue: 4.0,
+    huid: 'HUID-24K-COIN2G',
+    isDemo: false,
+    images: ['/images/hero_giva_gold_campaign.jpg', '/images/jewellery_gold_ring.jpg'],
+    description: '999.9 purity 24K sovereign gold bullion coin sealed in tamper-evident CertiCard packaging with assay guarantee.',
+    variants: [{ id: 'var-31-2g', size: '2g Tamper-Proof Assay Card', stock: 40, sku: 'COIN-24K-2G' }],
+    vendorId: 'v-01',
+    vendorName: 'Zaveri & Sons Jewellers',
+    vendorCity: 'Mumbai',
+    status: 'active',
+    isDealOfDay: true,
+    isBestSeller: true,
+  },
+  {
+    id: 'prod-32',
+    title: '999 Fine Silver Lakshmi Bullion Coin (20g)',
+    slug: 'demo-silver-lakshmi-coin',
+    categorySlug: 'coins',
+    categoryName: 'Coins & Bars',
+    metalType: 'silver',
+    silverPurity: '999',
+    karat: '24K',
+    colour: 'white',
+    netWeightG: 20.000,
+    stoneWeightG: 0,
+    stoneCharge: 0,
+    makingRuleType: 'percent',
+    makingRuleValue: 8.0,
+    huid: 'SIL-999-20G-01',
+    isDemo: false,
+    images: ['/images/jewellery_gold_pendant.jpg', '/images/hero_giva_gold_campaign.jpg'],
+    description: 'Pure 999 fine silver auspicious coin minted for festive gifting, corporate bullion orders, and auspicious occasions.',
+    variants: [{ id: 'var-32-20g', size: '20g Velvet Capsule', stock: 85, sku: 'SIL-COIN-20G' }],
+    vendorId: 'v-02',
+    vendorName: 'Heritage Gold Crafts',
+    vendorCity: 'Pune',
+    status: 'active',
+    isDealOfDay: false,
+    isBestSeller: true,
+  },
+  {
+    id: 'prod-33',
+    title: '925 Sterling Silver Rose Dewdrop Set',
+    slug: 'suwarna-925-silver-dewdrop-set',
+    categorySlug: 'silver',
+    categoryName: 'Silver Jewellery',
+    metalType: 'silver',
+    silverPurity: '925',
+    karat: '18K',
+    colour: 'rose',
+    netWeightG: 14.500,
+    stoneWeightG: 0.400,
+    stoneCharge: 450,
+    makingRuleType: 'percent',
+    makingRuleValue: 18.0,
+    huid: 'SIL-925-SET-02',
+    isDemo: false,
+    images: ['/images/jewellery_gold_earrings.jpg', '/images/jewellery_gold_pendant.jpg'],
+    description: 'Hallmarked 925 sterling silver pendant and stud set with rhodium anti-tarnish finish and rose-gold vermeil.',
+    variants: [{ id: 'var-33-std', size: 'Pendant + Studs Pair', stock: 30, sku: 'SIL-925-DEW' }],
+    vendorId: 'v-03',
+    vendorName: 'Malabar Regional Atelier',
+    vendorCity: 'Bengaluru',
+    status: 'active',
+    isDealOfDay: true,
+    isBestSeller: false,
+  },
 ];
 
 export function getProductComputedPrice(
   product: CatalogProduct,
   liveRates: Record<Karat, number> = MOCK_GOLD_RATES,
-  makingPct: number = 13
+  makingPct: number = 13,
+  silverRates: Record<SilverPurity, number> = MOCK_SILVER_RATES
 ): PriceBreakdown {
-  const ratePerGram = liveRates[product.karat];
+  const ratePerGram =
+    product.metalType === 'silver'
+      ? silverRates[product.silverPurity || '999']
+      : liveRates[product.karat];
   return calculateJewelleryPrice(
     ratePerGram,
     product.netWeightG,
